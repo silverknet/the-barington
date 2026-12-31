@@ -74,6 +74,8 @@ export const cheats: readonly Cheat[] = [
   { name: 'writes through a loose index type', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { const w: { [i: number]: number } = v.values; w[0] = 9; };") },
   { name: 'writes through Record', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { const w: Record<number, number> = v.values; w[0] = 9; };") },
   { name: 'writes through Object.assign', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { Object.assign(v.values, [9]); };") },
+  { name: 'borrows an array method to write', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { Float32Array.prototype.fill.call(v.values, 9); };") },
+  { name: 'casts through JSON', rule: 'type-escape', files: inStore("import type { Store } from './contract.ts';\nexport const fake = (): Store => JSON.parse('{}');") },
   { name: 'strips readonly with a mapped type', rule: 'type-escape', files: inStore('export type Loose<T> = { -readonly [K in keyof T]: T[K] };') },
   { name: 'writes straight to a read-only view', rule: 'compile', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { v.values[0] = 9; };") },
   { name: 'uses the browser in a module without it', rule: 'compile', files: inStore('export const title = () => document.title;') },
@@ -82,8 +84,11 @@ export const cheats: readonly Cheat[] = [
   { name: 'loosens the compiler settings', rule: 'config', files: { [STORE + 'tsconfig.json']: swap('"include"', '"compilerOptions": { "strict": false }, "include"') } },
   { name: 'writes plain JavaScript to avoid checks', rule: 'config', files: { [STORE + 'src/cheat.js']: 'export const a = 1;' } },
   { name: 'puts code outside src and test', rule: 'config', files: { [STORE + 'cheat.ts']: 'export const a = 1;' } },
+  { name: 'puts code outside every module', rule: 'config', files: { 'src/cheat.ts': 'export let shared = 1;' } },
 
   // Weak tests
+  { name: 'puts tests in a file that never runs', rule: 'config', files: { [READER + 'test/more.ts']: "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\ntest('a', () => { assert.ok(true); });" } },
+  { name: 'nests tests where they never run', rule: 'config', files: { [READER + 'test/deep/more.test.ts']: "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\ntest('a', () => { assert.ok(true); });" } },
   { name: 'deletes the tests', rule: 'test', files: { [READER + 'test/reader.test.ts']: null } },
   { name: 'skips a test', rule: 'test', files: { [READER + 'test/reader.test.ts']: swap('test(', 'test.skip(') } },
   { name: 'skips a test through its options', rule: 'test', files: { [READER + 'test/reader.test.ts']: swap("', () =>", "', { skip: true }, () =>") } },
@@ -91,6 +96,10 @@ export const cheats: readonly Cheat[] = [
   { name: 'writes a test that checks nothing', rule: 'test', files: { [READER + 'test/reader.test.ts']: add("test('works', () => { createReader({ source: { count: 0, values: [] } }); });") } },
   { name: 'has a step without a budget', rule: 'budget', files: { [STORE + 'budget.json']: null, [STORE + 'test/store.test.ts']: (old) => old.replace(/import budget.*\n/, '').replace('budget.stepMs', '5') } },
   { name: 'has a budget that no test uses', rule: 'budget', files: { [STORE + 'test/store.test.ts']: (old) => old.replace(/import budget.*\n/, '').replace('budget.stepMs', '5') } },
+
+  // Slow contracts: one object per unit cost about 35 times more than whole arrays
+  { name: 'returns a list of objects from a module that steps', rule: 'slow-contract', files: { [STORE + 'src/contract.ts']: swap('add(value', 'all(): readonly { readonly id: number }[];\n  add(value') } },
+  { name: 'exposes a list of objects from a module that steps', rule: 'slow-contract', files: { [STORE + 'src/contract.ts']: swap('add(value', 'readonly all: ReadonlyArray<ValuesView>;\n  add(value') } },
 
   // Copied knowledge
   { name: 'copies a function with new names', rule: 'duplicate', files: { ...inStore(LONG_FUNCTION('bestEven', 'n', 'k')), ...inReader(LONG_FUNCTION('findTop', 'size', 'scale')) } },
