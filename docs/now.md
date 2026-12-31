@@ -3,7 +3,7 @@
 Built: the module checks in `guard/`, and the first picture: 2,000 walking units in the browser, on WebGL and WebGPU.
 
 - `npm run dev` starts it. Add `?backend=webgpu&units=5000` to the address to compare.
-- `npm run measure` compares both on this machine. It takes about four minutes and opens windows.
+- `npm run measure` compares both on this machine. It takes under a minute, opens windows, and stops by itself if the computer is hot or busy. Add a number for another unit count.
 
 Not there yet: units walk through each other, the walk is a simple bounce, and soldier and colours are placeholders.
 
