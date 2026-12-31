@@ -1,6 +1,6 @@
 import { chance } from '@barington/chance';
 import type { Crowd, CrowdDeps } from './contract.ts';
-import { createNeighbours } from './neighbours.ts';
+import { createNeighbours, isLess } from './neighbours.ts';
 
 /** Metres per second gained or lost in one second. */
 const ACCELERATION = 9;
@@ -29,8 +29,12 @@ const CONTENT = 0.12;
 const SHUFFLE = 0.8;
 /** How far a unit turns away from its goal to get around someone, in radians. */
 const DETOUR = 1.25;
-/** A standing unit gives way this much less than a walking one. */
+/** How much a walking unit gives way is 1. Those who stand give way less, and those who rush the least. */
 const STANDS_FIRM = 0.08;
+const BARGES = 0.02;
+/** A shove loses this share of its speed per second, and is over below this speed. */
+const SHOVE_FADES = 6;
+const SHOVE_OVER = 0.05;
 
 /** One number per use of chance. */
 const HESITATION = 51;
@@ -50,10 +54,12 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
   /** How hard others press on its free space, and from where. */
   const pressX = numbers(), pressZ = numbers();
   const facingX = numbers(), facingZ = numbers(), speed = numbers(), ahead = numbers();
-  const top = numbers(), radius = numbers(), space = numbers();
+  const top = numbers(), radius = numbers(), space = numbers(), rush = numbers();
+  /** Metres per second it flies after a shove. */
+  const shoveX = numbers(), shoveZ = numbers(), shoved = new Uint8Array(capacity);
   const walks = new Uint8Array(capacity), looks = new Uint8Array(capacity), solid = new Uint8Array(capacity);
-  /** Seconds until it sets off again. */
-  const pause = numbers();
+  /** Seconds until it sets off again, and how easily it is pushed aside. */
+  const pause = numbers(), gives = numbers();
   const moves = new Uint8Array(capacity), yields = new Uint8Array(capacity);
   const neighbours = createNeighbours(capacity);
   /** The widest unit, the fastest, and the most free space anyone wants, so nobody looks further than needed. */
@@ -93,25 +99,29 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
   const avoid = (a: number, b: number, nx: number, nz: number, free: number) => {
     const inFront = headX[a] * nx + headZ[a] * nz;
     // Those that walk the same way are not in the way.
-    if (inFront < 0.4 || velocityX[b] * headX[a] + velocityZ[b] * headZ[a] > top[a] * 0.5) return;
+    const counts = isLess(0.4, inFront) * isLess(velocityX[b] * headX[a] + velocityZ[b] * headZ[a], top[a] * 0.5);
     const side = headX[a] * nz - headZ[a] * nx;
     // Everybody passes on the same side when someone is straight ahead, so two that meet do not block each other.
-    blocked[a] += (side > -0.05 ? -1 : 1) * inFront * (1 - Math.max(0, free) / SIDESTEP_FROM);
+    blocked[a] += counts * (1 - 2 * isLess(-0.05, side)) * inFront * (1 - Math.max(0, free) / SIDESTEP_FROM);
   };
 
   const lookAround = (pairs: number) => {
     const { first, second } = neighbours;
     nearCount = closeCount = 0;
+    // The pairs of one unit come after each other, so its own values are read once.
+    let a = -1, ax = 0, az = 0, radiusA = 0, spaceA = 0, walkA = 0, topA = 0;
     for (let pair = 0; pair < pairs; pair++) {
-      const a = first[pair], b = second[pair];
-      const dx = x[b] - x[a], dz = z[b] - z[a];
-      const far = Math.sqrt(dx * dx + dz * dz) + 1e-6, free = far - radius[a] - radius[b];
-      if (free < NEARLY_TOUCHING) close[closeCount++] = pair;
-      const spaceA = space[a], spaceB = space[b], walk = walks[a] + walks[b];
+      const b = second[pair];
+      if (first[pair] !== a) { a = first[pair]; ax = x[a]; az = z[a]; radiusA = radius[a]; spaceA = space[a]; walkA = walks[a]; topA = top[a]; }
+      const dx = x[b] - ax, dz = z[b] - az;
+      const far = Math.sqrt(dx * dx + dz * dz) + 1e-6, free = far - radiusA - radius[b];
+      close[closeCount] = pair;
+      closeCount += isLess(free, NEARLY_TOUCHING);
+      const spaceB = space[b];
       // Two that neither walk nor mind can be close to each other.
-      if (walk === 0 && spaceA + spaceB === 0) continue;
+      if (walkA + walks[b] === 0 && spaceA + spaceB === 0) continue;
       const nx = dx / far, nz = dz / far;
-      if (free < Math.max(spaceA, spaceB) + (Math.max(top[a], top[b]) * 2) / BRAKE) {
+      if (free < Math.max(spaceA, spaceB) + (Math.max(topA, top[b]) * 2) / BRAKE) {
         near[nearCount] = pair;
         nearX[nearCount] = nx;
         nearZ[nearCount] = nz;
@@ -134,7 +144,7 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
         // Someone to the left and someone to the right cancel out: then there is no way around, only waiting.
         detour[i] += (Math.max(-1, Math.min(1, blocked[i])) - detour[i]) * settle;
         const angle = detour[i] * DETOUR, straight = Math.abs(angle) < 0.01, cos = straight ? 1 : Math.cos(angle), sin = straight ? 0 : Math.sin(angle);
-        const pace = Math.min(top[i], left[i] * BRAKE);
+        const pace = Math.min(top[i] * rush[i], left[i] * BRAKE);
         wantedX[i] = (headX[i] * cos - headZ[i] * sin) * pace + pressX[i] * SHUFFLE;
         wantedZ[i] = (headX[i] * sin + headZ[i] * cos) * pace + pressZ[i] * SHUFFLE;
         yields[i] = 0;
@@ -149,9 +159,11 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
 
   /** Takes away the part of unit a's plan that would bring it too close to unit b. */
   const holdBack = (a: number, b: number, nx: number, nz: number, free: number) => {
+    if (rush[a] > 1) return;
     const towards = wantedX[a] * nx + wantedZ[a] * nz;
     if (towards <= 0) return;
-    const flees = wantedX[b] * nx + wantedZ[b] * nz;
+    // Where the other really goes, not what it wants: that could still change, and then the order of the pairs would matter.
+    const flees = velocityX[b] * nx + velocityZ[b] * nz;
     const room = Math.max(0, free - space[a]) * BRAKE;
     const most = flees > 0 ? flees + room : room / 2;
     if (towards <= most) return;
@@ -166,6 +178,17 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
       holdBack(a, b, nx, nz, free);
       holdBack(b, a, -nx, -nz, free);
     }
+  };
+
+  /** Carries a shoved unit along, slower and slower. */
+  const fly = (unit: number, dt: number) => {
+    x[unit] += shoveX[unit] * dt;
+    z[unit] += shoveZ[unit] * dt;
+    const stays = 1 - SHOVE_FADES * dt;
+    shoveX[unit] *= stays;
+    shoveZ[unit] *= stays;
+    if (Math.abs(shoveX[unit]) + Math.abs(shoveZ[unit]) > SHOVE_OVER) return;
+    shoveX[unit] = shoveZ[unit] = shoved[unit] = 0;
   };
 
   const move = (end: number, dt: number) => {
@@ -184,6 +207,8 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
       velocityZ[i] += changeZ;
       x[i] += velocityX[i] * dt;
       z[i] += velocityZ[i] * dt;
+      if (shoved[i] === 1) fly(i, dt);
+      gives[i] = rush[i] > 1 ? BARGES : moves[i] === 1 ? 1 : STANDS_FIRM;
     }
   };
 
@@ -200,8 +225,7 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
       // On exactly the same spot every direction is as good, so take one from the unit number.
       if (far < 1e-6) { const angle = chance(a, b, DIRECTION) * 2 * Math.PI; dx = Math.cos(angle); dz = Math.sin(angle); far = 1; }
       const push = (room - (square < 1e-12 ? 0 : far)) / far;
-      const gives = moves[a] === 1 ? 1 : STANDS_FIRM, takes = moves[b] === 1 ? 1 : STANDS_FIRM;
-      const shareA = (push * gives) / (gives + takes), shareB = push - shareA;
+      const shareA = (push * gives[a]) / (gives[a] + gives[b]), shareB = push - shareA;
       x[a] -= dx * shareA;
       z[a] -= dz * shareA;
       x[b] += dx * shareB;
@@ -250,9 +274,9 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
       radius[unit] = command.radius;
       widest = Math.max(widest, command.radius);
       fastest = Math.max(fastest, command.speed);
-      velocityX[unit] = velocityZ[unit] = speed[unit] = ahead[unit] = detour[unit] = space[unit] = pause[unit] = 0;
-      walks[unit] = looks[unit] = moves[unit] = yields[unit] = 0;
-      solid[unit] = 1;
+      velocityX[unit] = velocityZ[unit] = speed[unit] = ahead[unit] = detour[unit] = space[unit] = pause[unit] = shoveX[unit] = shoveZ[unit] = 0;
+      walks[unit] = looks[unit] = moves[unit] = yields[unit] = shoved[unit] = 0;
+      solid[unit] = rush[unit] = 1;
     },
 
     go({ unit, x: toX, z: toZ }) {
@@ -279,6 +303,20 @@ export function createCrowd({ units }: CrowdDeps): Crowd {
       check(unit);
       space[unit] = metres;
       roomiest = Math.max(roomiest, metres);
+    },
+
+    shove({ unit, byX, byZ }) {
+      check(unit);
+      shoveX[unit] += byX * SHOVE_FADES;
+      shoveZ[unit] += byZ * SHOVE_FADES;
+      shoved[unit] = 1;
+    },
+
+    rush({ unit, pace }) {
+      check(unit);
+      rush[unit] = pace;
+      // Nobody hesitates at the start of a charge.
+      pause[unit] = 0;
     },
 
     makeRoom(unit) {

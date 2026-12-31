@@ -16,6 +16,6 @@ def strip(name, items, turn):
     scene.render.filepath = f'{PICTURES}/{name}.png'; bpy.ops.render.render(write_still=True)
     for o in made: bpy.data.objects.remove(o)
 for name in (os.environ.get('MOVES') or ','.join(MOVES)).split(','):
-    pose, _, repeats = MOVES[name]
+    pose, _, repeats, _ = MOVES[name]
     for view, turn in (('side', math.pi / 2), ('front', .45)): strip(f'{name}-{view}', [(VERSIONS['near'], solve(pose(i / (8 if repeats else 7)), STANDING)) for i in range(8)], turn)
 strip('versions', [(VERSIONS[v], solve(MOVES[p][0](t), STANDING)) for v in ('near', 'middle', 'far') for p, t in (('ready', 0), ('swing', .3))], .45)

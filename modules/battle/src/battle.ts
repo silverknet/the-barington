@@ -26,13 +26,16 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
     if (!clip) throw new Error(`the knight has no movement named ${name}`);
     return clip;
   };
-  const movements = { ready: movement('ready'), walk: movement('walk'), swing: movement('swing'), struck: movement('struck'), fall: movement('fall') };
+  const movements = {
+    ready: movement('ready'), walk: movement('walk'), run: movement('run'), swing: movement('swing'), thrust: movement('thrust'), bash: movement('bash'),
+    block: movement('block'), struck: movement('struck'), taunt: movement('taunt'), fall: movement('fall'),
+  };
   const palette = palettes.meadow, { knight } = unitTypes;
 
   const units = createUnits({ capacity: unitCount });
   const crowd = createCrowd({ units: units.view });
-  const combat = createCombat({ units: units.view, places: crowd.view, orders: crowd, remove: units.remove, swingSeconds: movements.swing.seconds, struckSeconds: movements.struck.seconds, swingLands: rig.swingLands, lieSeconds: LIE });
-  const animator = createAnimator({ units: units.view, places: crowd.view, actions: combat.actions, movements, walkSpeed: rig.walkSpeed });
+  const combat = createCombat({ units: units.view, places: crowd.view, orders: crowd, remove: units.remove, timings: movements, lieSeconds: LIE });
+  const animator = createAnimator({ units: units.view, places: crowd.view, actions: combat.actions, movements, walkSpeed: rig.walkSpeed, runSpeed: rig.runSpeed });
   const figures = createFigures({ units: units.view, places: crowd.view, poses: animator.poses, teams: combat.teams, palette, rig, materials });
   const stage = createStage({ screen, palette, reach: armyReach(unitCount), ...(surface && { surface }) });
   const hud = createHud({ write });

@@ -45,13 +45,15 @@ export const bakeRig: BakeRig = ({ scene, animations }) => {
   const { skeleton, bindMatrix } = near;
   const boneCount = skeleton.bones.length;
   const repeating = String(factIn(scene, 'repeats')).split(',');
+  // Written like "swing=0.5,thrust=0.44".
+  const landing = new Map(String(factIn(scene, 'lands')).split(',').map((blow) => { const [name = '', moment] = blow.split('='); return [name, Number(moment)]; }));
 
   const clips: Clip[] = [];
   let start = 0;
   for (const { name, duration } of animations) {
     const repeats = repeating.includes(name);
     const rows = Math.round(duration * ROWS_PER_SECOND) + (repeats ? 0 : 1);
-    clips.push({ name, start, rows, seconds: duration, repeats });
+    clips.push({ name, start, rows, seconds: duration, repeats, lands: landing.get(name) ?? 0 });
     start += rows;
   }
 
@@ -78,5 +80,5 @@ export const bakeRig: BakeRig = ({ scene, animations }) => {
   };
   animations.forEach((animation, i) => { const clip = clips[i]; if (clip) bake(animation, clip); });
 
-  return { near: shapeOf(near), middle: shapeOf(middle), far: shapeOf(far), clips, poses, boneCount, walkSpeed: numberIn(scene, 'walkSpeed'), swingLands: numberIn(scene, 'swingLands') };
+  return { near: shapeOf(near), middle: shapeOf(middle), far: shapeOf(far), clips, poses, boneCount, walkSpeed: numberIn(scene, 'walkSpeed'), runSpeed: numberIn(scene, 'runSpeed') };
 };

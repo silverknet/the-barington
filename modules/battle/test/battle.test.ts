@@ -80,10 +80,10 @@ test('the picture follows the shape of the window', () => {
 });
 
 test('says which movement is missing', () => {
-  assert.throws(() => setUp(4, { ...rig, clips: rig.clips.filter(({ name }) => name !== 'fall') }), /fall/);
+  for (const [missing] of clips) assert.throws(() => setUp(4, { ...rig, clips: rig.clips.filter(({ name }) => name !== missing) }), new RegExp(missing));
 });
 
-test('survives a long pause without trying to catch up forever', () => {
+test('after a long pause it does not try to catch up forever, and stays within budget', () => {
   const { battle, calls } = setUp(2000);
   battle.frame(0);
   const start = performance.now();

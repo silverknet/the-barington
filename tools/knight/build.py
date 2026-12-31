@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 ARGS = sys.argv[sys.argv.index('--') + 1:]; WORK, GAME = ARGS[:2]; PICTURES = ARGS[2] if len(ARGS) > 2 else None
 from model import *
-from poses import movements, solve, WALK_SPEED, SWING_LANDS, PELVIS, WAIST, NECK, PLUME, V, M
+from poses import movements, solve, WALK_SPEED, RUN_SPEED, PELVIS, WAIST, NECK, PLUME, V, M
 FPS = 30
 MATERIALS = json.load(open(f'{WORK}/materials.json')); ORDER = list(MATERIALS)
 forearm = (V(RW) - V(RE)).normalized()
@@ -29,7 +29,7 @@ rig = bpy.data.objects.new('knight', bpy.data.armatures.new('knight')); scene.co
 bpy.ops.object.mode_set(mode='EDIT')
 for b, parent in PARENT.items():
     e = rig.data.edit_bones.new(b); e.head = JOINT[b]; e.tail = V(JOINT[b]) + V((0, 0, .1)); e.parent = rig.data.edit_bones[parent] if parent else None
-bpy.ops.object.mode_set(mode='OBJECT'); rig['walkSpeed'] = WALK_SPEED; rig['swingLands'] = SWING_LANDS; rig['repeats'] = ','.join(n for n, m in MOVES.items() if m[2])
+bpy.ops.object.mode_set(mode='OBJECT'); rig['walkSpeed'] = WALK_SPEED; rig['runSpeed'] = RUN_SPEED; rig['lands'] = ','.join(f'{n}={m[3]}' for n, m in MOVES.items() if m[3]); rig['repeats'] = ','.join(n for n, m in MOVES.items() if m[2])
 paint = bpy.data.materials.new('paint'); paint.use_nodes = True
 for name, m in VERSIONS.items():
     me = to_mesh(m, name, ORDER); me.materials.append(paint); o = bpy.data.objects.new(name, me); scene.collection.objects.link(o); o.parent = rig
@@ -38,7 +38,7 @@ for name, m in VERSIONS.items():
 
 # ---------------------------------------------------------------- movements
 scene.render.fps = FPS; REST = {b: rig.data.bones[b].matrix_local.copy() for b in PARENT}; rig.animation_data_create()
-for name, (pose, seconds, repeats) in MOVES.items():
+for name, (pose, seconds, repeats, _) in MOVES.items():
     action = bpy.data.actions.new(name); action.use_fake_user = True; rig.animation_data.action = action; n = round(seconds * FPS); before = {}
     for i in range(n + 1):
         D = solve(pose(i / n), STANDING)

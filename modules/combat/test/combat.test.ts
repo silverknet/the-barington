@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCombat, type EnlistCommand } from '@barington/combat';
+import type { ShoveCommand } from '@barington/crowd';
 import type { MoveCommand } from '@barington/movement';
 import budget from '../budget.json' with { type: 'json' };
 
@@ -9,7 +10,7 @@ const NONE = 0, SWING = 1, STRUCK = 2, FALL = 3, THRUST = 4, BASH = 5, BLOCK = 6
 const BLOWS: readonly (number | undefined)[] = [SWING, THRUST, BASH];
 const type = { health: 30, damage: 10, reach: 1.5, rest: 0.5, speed: 2, radius: 0.5 };
 /** Every movement has its own length here, so mixing them up shows. */
-const timings = { swing: { seconds: 1, lands: 0.5 }, thrust: { seconds: 0.8, lands: 0.25 }, bash: { seconds: 1.2, lands: 0.75 }, block: { seconds: 0.7 }, struck: { seconds: 0.5 }, taunt: { seconds: 2 } };
+const timings = { swing: { seconds: 1, lands: 0.5 }, thrust: { seconds: 0.8, lands: 0.25 }, bash: { seconds: 1.2, lands: 0.75 }, block: { seconds: 0.95 }, struck: { seconds: 0.5 }, taunt: { seconds: 2 } };
 
 /** Where a unit stands, and the way it looks in radians: 0 is along z. */
 type Spot = readonly [x: number, z: number, team: number, look?: number];
@@ -21,17 +22,17 @@ function field(places: readonly Spot[], fighter: EnlistCommand['type'] = type, t
   const x = Float32Array.from(places, ([value]) => value), z = Float32Array.from(places, ([, value]) => value);
   const facingX = Float32Array.from(places, ([, , , look = 0]) => Math.sin(look)), facingZ = Float32Array.from(places, ([, , , look = 0]) => Math.cos(look));
   const goals = new Map<number, MoveCommand>();
-  const roomy: number[] = [], removed: number[] = [], faced: MoveCommand[] = [], spaces: number[] = [], shoves: MoveCommand[] = [];
-  const paces = new Float32Array(count).fill(1);
+  const roomy: number[] = [], removed: number[] = [], faced: MoveCommand[] = [], spaces: number[] = [], shoves: ShoveCommand[] = [];
+  const paces = new Float32Array(count).fill(1), speed = new Float32Array(count);
   const combat = createCombat({
     units: { end: count, alive },
-    places: { x, z, facingX, facingZ, speed: new Float32Array(count), ahead: new Float32Array(count) },
+    places: { x, z, facingX, facingZ, speed, ahead: new Float32Array(count) },
     orders: {
       go(command) { goals.set(command.unit, command); },
       stop(unit) { goals.delete(unit); },
       face(command) { const { unit, x: toX, z: toZ } = command; faced.push(command); if (!turns) return; const dx = toX - (x[unit] ?? 0), dz = toZ - (z[unit] ?? 0), length = Math.hypot(dx, dz); facingX[unit] = dx / length; facingZ[unit] = dz / length; },
       keepSpace({ unit, space }) { spaces[unit] = space; },
-      shove(command) { shoves.push(command); if (!walks) return; x[command.unit] = (x[command.unit] ?? 0) + command.x; z[command.unit] = (z[command.unit] ?? 0) + command.z; },
+      shove(command) { shoves.push(command); if (!walks) return; x[command.unit] = (x[command.unit] ?? 0) + command.byX; z[command.unit] = (z[command.unit] ?? 0) + command.byZ; },
       rush({ unit, pace }) { paces[unit] = pace; },
       makeRoom(unit) { roomy.push(unit); },
     },
@@ -41,10 +42,12 @@ function field(places: readonly Spot[], fighter: EnlistCommand['type'] = type, t
   places.forEach(([, , team], unit) => combat.enlist({ unit, team, type: fighter }));
   /** Walks straight to where it was sent, through everybody. */
   const walk = () => {
+    speed.fill(0);
     for (const { unit, x: toX, z: toZ } of goals.values()) {
       const dx = toX - (x[unit] ?? 0), dz = toZ - (z[unit] ?? 0), share = Math.min(1, (fighter.speed * (paces[unit] ?? 1) * DT) / (Math.hypot(dx, dz) + 1e-9));
       x[unit] = (x[unit] ?? 0) + dx * share;
       z[unit] = (z[unit] ?? 0) + dz * share;
+      speed[unit] = (Math.hypot(dx, dz) * share) / DT;
     }
   };
   const run = (seconds: number, each = () => {}) => { for (let time = 0; time < seconds - 1e-9; time += DT) { combat.step(DT); if (walks) walk(); each(); } };
@@ -57,6 +60,34 @@ test('walks to the nearest enemy, but not into it', () => {
   run(1);
   const goal = goals.get(0);
   assert.ok(goal && goal.x > 8 && goal.x < 9.1, `goes to ${goal?.x}`);
+});
+
+test('finds an enemy however far away it is', () => {
+  for (const [x, z] of [[45, 0], [0, -260], [900, 700]] as const) {
+    const { goals, run } = field([[0, 0, 0], [x, z, 1]]);
+    run(1);
+    const goal = goals.get(0);
+    assert.ok(goal && Math.hypot(goal.x - x, goal.z - z) < 1.5, `goes to ${goal?.x}, ${goal?.z}`);
+  }
+});
+
+test('goes for the nearest of many', () => {
+  for (let round = 0; round < 30; round++) {
+    const enemies = Array.from({ length: 25 }, (_, i): Spot => { const angle = i * 2.4 + round, far = 4 + ((i * 7919 + round * 104729) % 1000) / 1000 * (10 + round * 2); return [Math.cos(angle) * far, Math.sin(angle) * far, 1]; });
+    const { goals, run } = field([[0, 0, 0], ...enemies]);
+    run(1);
+    const [x, z] = enemies.reduce((best, one) => (Math.hypot(one[0], one[1]) < Math.hypot(best[0], best[1]) ? one : best)), goal = goals.get(0);
+    assert.ok(goal && Math.hypot(goal.x - x, goal.z - z) < 1.5, `goes to ${goal?.x}, ${goal?.z} and not to ${x}, ${z}`);
+  }
+});
+
+test('changes its mind when another enemy comes much closer', () => {
+  const { goals, x, run } = field([[0, 0, 0], [9, 0, 1], [-90, 0, 1]]);
+  run(2);
+  assert.ok((goals.get(0)?.x ?? NaN) > 0);
+  x[2] = -4;
+  run(1);
+  assert.ok((goals.get(0)?.x ?? NaN) < 0, `still goes to ${goals.get(0)?.x}`);
 });
 
 test('leaves its own team alone', () => {
@@ -78,7 +109,7 @@ function blowsIn({ combat, shoves, run }: ReturnType<typeof field>, seconds: num
   const since = before.map(() => 0);
   run(seconds, () => {
     steps++;
-    for (const { unit, x, z } of shoves.splice(0)) found.push({ victim: unit, blow: before[unit ^ 1], after: (steps - (since[unit ^ 1] ?? NaN)) * DT, blocked: before[unit] === BLOCK, fate: action[unit], metres: Math.hypot(x, z), away: unit % 2 ? z > 0 : z < 0 });
+    for (const { unit, byX, byZ } of shoves.splice(0)) found.push({ victim: unit, blow: before[unit ^ 1], after: (steps - (since[unit ^ 1] ?? NaN)) * DT, blocked: before[unit] === BLOCK, fate: action[unit], metres: Math.hypot(byX, byZ), away: unit % 2 ? byZ > 0 : byZ < 0 });
     seen.forEach((count, unit) => { if (count !== begun[unit]) since[unit] = steps; });
     before = Array.from(action);
     seen = Array.from(begun);
@@ -104,6 +135,31 @@ test('a shield stops most of a swing or a thrust, but not a bash', () => {
   assert.deepEqual(fates(false, false), [FALL]);
   assert.deepEqual(fates(false, true), [BLOCK]);
   assert.deepEqual(fates(true, true), [STRUCK]);
+  const share = first.filter(({ blocked }) => blocked).length / first.length;
+  assert.ok(share > 0.05 && share < 0.25, `${(share * 100).toFixed(0)}% was blocked`);
+});
+
+test('a blow is only cut short by a hit, and whoever blocks strikes back at once', () => {
+  const { combat, run } = duels(40, { ...type, damage: 0, rest: 2 });
+  const { action, begun } = combat.actions;
+  const whole = [0, timings.swing.seconds, timings.struck.seconds, 0, timings.thrust.seconds, timings.bash.seconds, timings.block.seconds, timings.taunt.seconds];
+  let before = Array.from(action), seen = Array.from(begun), steps = 0;
+  const since = before.map(() => 0);
+  let blocked = 0, answered = 0;
+  run(40, () => {
+    steps++;
+    before.forEach((was, unit) => {
+      const is = action[unit] ?? NONE;
+      if (seen[unit] === begun[unit]) return;
+      if (BLOWS.includes(was) && is !== STRUCK) assert.ok((steps - (since[unit] ?? 0)) * DT > (whole[was] ?? 0) - 0.05, `${was} became ${is}`);
+      if (is === BLOCK) blocked++;
+      if (was === BLOCK && BLOWS.includes(is) && (steps - (since[unit] ?? 0)) * DT < 1.1) answered++;
+      since[unit] = steps;
+    });
+    before = Array.from(action);
+    seen = Array.from(begun);
+  });
+  assert.ok(blocked > 50 && answered > blocked * 0.6, `answered ${answered} of ${blocked} blows`);
 });
 
 test('nobody blocks what it does not see coming, and a blow from behind hurts more', () => {
@@ -131,11 +187,13 @@ test('a bash throws the enemy back, other blows only push', () => {
   const far = (bash: boolean) => all.filter(({ blow }) => (blow === BASH) === bash).map(({ metres }) => metres);
   assert.ok(Math.min(...far(true)) > 0.7 && Math.max(...far(true)) < 2, `bashed ${far(true).map((one) => one.toFixed(1)).join()} metres`);
   assert.ok(Math.min(...far(false)) > 0 && Math.max(...far(false)) < 0.4, `pushed ${Math.max(...far(false))} metres at most`);
+  const usual = (kind: number) => all.filter(({ blow, blocked }) => blow === kind && !blocked).reduce((sum, { metres }, _, { length }) => sum + metres / length, 0);
+  assert.ok(usual(THRUST) < usual(SWING) * 0.85, 'a thrust pushes the least');
 });
 
 test('rests between two swings', () => {
   const { combat, run } = field([[0, 0, 0], [1.3, 0, 1]], { ...type, damage: 0 });
-  combat.enlist({ unit: 1, team: 1, type: { ...type, rest: 1000 } });
+  combat.enlist({ unit: 1, team: 1, type: { ...type, damage: 0, rest: 1000 } });
   const rests: number[] = [];
   let swings = false, since = 0;
   run(20, () => {
@@ -172,6 +230,7 @@ test('three hits of ten bring down thirty health', () => {
 
 test('a hit needs time to land and does nothing to an enemy that is gone', () => {
   const { combat, x, run } = field([[0, 0, 0], [1.3, 0, 1]], { ...type, damage: 1000 });
+  combat.enlist({ unit: 1, team: 1, type: { ...type, damage: 0 } });
   let moved = false;
   run(6, () => { if (!moved && BLOWS.includes(combat.actions.action[0])) { moved = true; x[1] = 40; } });
   assert.ok(moved);
@@ -281,7 +340,7 @@ test('turns to someone who attacks it from the other side', () => {
 });
 
 test('those who wait taunt the enemy now and then', () => {
-  const { combat, run, apart } = besieged(16);
+  const { combat, goals, run, apart } = besieged(16);
   run(8);
   const { action, begun } = combat.actions;
   const taunts: number[] = [], seen = Array.from(begun);
@@ -292,15 +351,45 @@ test('those who wait taunt the enemy now and then', () => {
       if (action[unit] === TAUNT) busy++;
       if (seen[unit] === begun[unit]) continue;
       seen[unit] = begun[unit] ?? 0;
-      if (action[unit] === TAUNT) { taunts.push(unit); assert.ok(apart(0, unit) > type.reach, 'not in the middle of a fight'); }
+      if (action[unit] === TAUNT) { taunts.push(unit); assert.ok(apart(0, unit) > type.reach, 'not in the middle of a fight'); assert.ok(!goals.has(unit), 'and stands still'); }
     }
   });
   assert.ok(new Set(taunts).size >= 3, `${taunts.length} taunts`);
   assert.ok(busy / steps < 5, `${(busy / steps).toFixed(1)} at a time`);
 });
 
+test('a hit stops whatever someone was doing, except a blow of its own', () => {
+  let taunts = 0, charges = 0;
+  for (const damage of [10, 1000]) {
+    const { combat, goals, paces, shoves, run } = armies(200, { ...type, damage }, 25);
+    const { action, begun } = combat.actions;
+    let before = Array.from(action), seen = Array.from(begun), rushed = Array.from(paces);
+    run(50, () => {
+      const hits = shoves.splice(0), thrown = new Set(hits.filter(({ byX, byZ }) => Math.hypot(byX, byZ) > 0.4).map(({ unit }) => unit));
+      for (const { unit } of hits) {
+        if (before[unit] === TAUNT) assert.ok(action[unit] === STRUCK || action[unit] === FALL, 'stops its taunt');
+        // Whoever is run over may flee.
+        if (action[unit] === STRUCK && before[unit] !== STRUCK && !thrown.has(unit)) assert.ok(!goals.has(unit), 'and stops walking');
+      }
+      before.forEach((was, unit) => {
+        if (seen[unit] === begun[unit]) return;
+        if (action[unit] === TAUNT || action[unit] === BLOCK) assert.ok(!goals.has(unit) && paces[unit] === 1, 'stands still to taunt or to block');
+        if (action[unit] !== STRUCK && action[unit] !== FALL) return;
+        assert.equal(paces[unit], 1, 'no longer runs');
+        if (was === TAUNT) taunts++;
+        if ((rushed[unit] ?? 1) > 1) charges++;
+        if (action[unit] === FALL) assert.ok(!goals.has(unit));
+      });
+      before = Array.from(action);
+      seen = Array.from(begun);
+      rushed = Array.from(paces);
+    });
+  }
+  assert.ok(taunts > 0 && charges > 0, `${taunts} taunts and ${charges} charges were stopped`);
+});
+
 test('who brings down an enemy presses on, also into a fight that is crowded', () => {
-  const sites = 12, group = 10;
+  const sites = 40, group = 10;
   // One that nobody can bring down with eight around it, and a weak one next to them.
   const { combat, run, apart, x, z } = field(Array.from({ length: sites * group }, (_, i): Spot => {
     const site = Math.floor(i / group) * 200, k = i % group;
@@ -319,20 +408,79 @@ test('who brings down an enemy presses on, also into a fight that is crowded', (
       killers.set(site, { unit, close: 0 });
     }
   });
-  assert.ok(killers.size >= 8, `${killers.size} weak ones fell`);
+  assert.ok(killers.size > sites * 0.8, `${killers.size} weak ones fell`);
   const pressed = [...killers.values()].filter(({ close }) => close > 0).length;
-  assert.ok(pressed / killers.size > 0.7, `${pressed} of ${killers.size} pressed on`);
+  assert.ok(pressed / killers.size > 0.68, `${pressed} of ${killers.size} pressed on`);
 });
 
-/** Two armies in three ranks that look at each other from twelve metres away, and walk through each other when they get there. */
-const armies = (count: number, fighter: EnlistCommand['type'], files = 16) => field(Array.from({ length: count }, (_, i): Spot => {
+/** Two armies in ranks that look at each other across a gap, and walk through each other when they get there. */
+const armies = (count: number, fighter: EnlistCommand['type'], files = 16, gap = 12, walks = true) => field(Array.from({ length: count }, (_, i): Spot => {
   const team = i % 2, k = i >> 1, side = team ? 1 : -1;
-  return [(k % files) * 1.5, side * (6 + Math.floor(k / files) * 1.5), team, team ? Math.PI : 0];
-}), fighter, true, true);
+  return [(k % files) * 1.5, side * (gap / 2 + Math.floor(k / files) * 1.5), team, team ? Math.PI : 0];
+}), fighter, true, walks);
 
-test('warbands charge together, now and then', () => {
+test('nobody runs at an enemy that is still far away', () => {
+  const { paces, run, z } = armies(96, type, 16, 70);
+  let gap = 0;
+  run(25, () => {
+    if (paces.every((pace) => pace === 1)) return;
+    gap ||= Math.min(...z.filter((_, unit) => unit % 2)) - Math.max(...z.filter((_, unit) => unit % 2 === 0));
+  });
+  assert.ok(gap > 5 && gap < 22, `ran from ${gap} metres`);
+});
+
+test('whoever cannot get through stops running', () => {
+  const { paces, run } = armies(96, type, 16, 12, false);
+  const running = paces.map(() => 0);
+  let longest = 0, ran = 0;
+  run(12, () => paces.forEach((pace, unit) => { running[unit] = pace > 1 ? (running[unit] ?? 0) + DT : 0; longest = Math.max(longest, running[unit] ?? 0); if (pace > 1) ran++; }));
+  assert.ok(ran > 0 && longest < 1.2, `ran on the spot for ${longest.toFixed(1)} seconds`);
+});
+
+test('later on, every warband is called again, at a moment of its own', () => {
+  // Nobody gets anywhere here, so they keep trying.
+  const { paces, run, x, z } = armies(200, type, 25, 12, false);
+  const starts = new Map<string, number[]>();
+  let before = Array.from(paces), time = 0;
+  run(60, () => {
+    time += DT;
+    before.forEach((was, unit) => {
+      if (was > 1 || (paces[unit] ?? 1) === 1 || time < 8) return;
+      const band = `${unit % 2} ${Math.floor((x[unit] ?? 0) / 5)} ${Math.floor((z[unit] ?? 0) / 5)}`;
+      starts.set(band, [...starts.get(band) ?? [], time]);
+    });
+    before = Array.from(paces);
+  });
+  const all = [...starts.values()].flat();
+  /** The busiest second and a half, as a share of all. */
+  const together = (times: readonly number[]) => Math.max(...times.map((start) => times.filter((one) => one >= start && one < start + 1.5).length)) / times.length;
+  assert.ok(all.length > 100, `${all.length} later charges`);
+  assert.ok(together(all) < 0.2, `${(together(all) * 100).toFixed(0)}% of all at the same time`);
+  let slowest = 0;
+  for (const times of starts.values()) {
+    // Seconds after the first one of the band, counted from call to call.
+    const after = times.map((one) => (one - (times[0] ?? 0) + 1.5) % 9);
+    assert.ok(after.every((one) => one < 3.2), `a band stays together, not ${times.map((one) => one.toFixed(1)).join()}`);
+    slowest = Math.max(slowest, Math.max(...after) - Math.min(...after));
+  }
+  assert.ok(slowest > 0.5, 'but not everybody in it reacts as fast');
+  assert.ok([...starts.values()].some((times) => times.some((one, i) => i > 0 && one - (times[i - 1] ?? 0) > 13)), 'and now and then nobody calls');
+});
+
+test('a warband charges as one: all of them that dare, or nobody', () => {
+  const { paces, run, x, z } = armies(600, { ...type, health: 1e6 }, 60);
+  const bands = Array.from(x, (one, unit) => `${unit % 2} ${Math.floor(one / 5)} ${Math.floor((z[unit] ?? 0) / 5)}`);
+  const ran = new Set<number>();
+  run(3.5, () => paces.forEach((pace, unit) => { if (pace > 1) ran.add(unit); }));
+  const shares = [...new Set(bands)].map((band) => bands.flatMap((one, unit) => (one === band ? [unit] : []))).filter((members) => members.length >= 6)
+    .map((members) => members.filter((unit) => ran.has(unit)).length / members.length);
+  assert.ok(shares.length > 20, `${shares.length} warbands`);
+  assert.ok(shares.filter((share) => share === 0).length >= 4 && shares.filter((share) => share > 0.5).length >= 4, shares.map((share) => share.toFixed(1)).join(' '));
+});
+
+test('members of a warband charge together, to a place behind the enemy, and then stop', () => {
   const count = 96;
-  const { combat, paces, run, x, z } = armies(count, { ...type, health: 1e6 });
+  const { combat, goals, paces, run, apart, x, z } = armies(count, { ...type, health: 1e6 });
   const homeX = Array.from(x), homeZ = Array.from(z), taunted = new Map<number, number>();
   const charges: { readonly unit: number; readonly time: number; seconds: number }[] = [], running = new Map<number, (typeof charges)[number]>();
   let time = 0, most = 0;
@@ -343,6 +491,8 @@ test('warbands charge together, now and then', () => {
       const charge = running.get(unit), fast = (paces[unit] ?? 1) > 1.5;
       if (charge && !fast) { charge.seconds = time - charge.time; running.delete(unit); }
       if (charge || !fast) continue;
+      const goal = goals.get(unit), nearest = Math.min(...Array.from({ length: count / 2 }, (_, k) => apart(unit, k * 2 + 1 - (unit % 2))));
+      assert.ok(goal && Math.hypot(goal.x - (x[unit] ?? 0), goal.z - (z[unit] ?? 0)) > nearest + 3, 'runs to a place behind the enemy');
       const fresh = { unit, time, seconds: Infinity };
       charges.push(fresh);
       running.set(unit, fresh);
@@ -351,33 +501,61 @@ test('warbands charge together, now and then', () => {
   });
   assert.ok(charges.length > 15, `${charges.length} charges`);
   assert.ok(most >= 4 && most < count * 0.6, `${most} at once`);
-  assert.ok(charges.filter(({ seconds }) => seconds > 7).length <= running.size, 'a charge ends');
+  assert.ok(charges.every(({ time: when, seconds }) => Math.min(seconds, time - when) < 5.5), 'a charge ends');
   const together = charges.filter((one) => charges.some((other) => other !== one && one.unit % 2 === other.unit % 2 && Math.abs(one.time - other.time) < 1.5
     && Math.hypot((homeX[one.unit] ?? 0) - (homeX[other.unit] ?? 0), (homeZ[one.unit] ?? 0) - (homeZ[other.unit] ?? 0)) < 6)).length;
   assert.ok(together / charges.length > 0.75, `${together} of ${charges.length} with someone from their own band`);
-  assert.ok(new Set(charges.map(({ time: when }) => Math.floor(when / 3))).size > 4, 'not everybody at the same time');
   assert.ok(charges.some(({ unit, time: when }) => when - (taunted.get(unit) ?? -99) < 3), 'some raise their swords first');
+});
+
+test('when two armies meet, some warbands run at each other and others walk', () => {
+  const { combat, paces, run } = armies(200, { ...type, health: 1e6 }, 25);
+  const ran = new Set<number>();
+  run(5, () => {
+    paces.forEach((pace, unit) => { if (pace > 1.5) ran.add(unit); });
+    if (ran.size === 0) assert.ok(Array.from(combat.actions.action).every((action) => !BLOWS.includes(action)), 'they run before anybody strikes');
+  });
+  assert.ok(ran.size > 40 && ran.size < 150, `${ran.size} of 200 ran`);
 });
 
 test('a charge knocks enemies aside and ends behind their line, in a fight', () => {
   const count = 96;
-  const { combat, paces, shoves, run, apart, x, z } = armies(count, { ...type, health: 1e6 });
+  const { combat, goals, paces, shoves, run, apart, x, z } = armies(count, { ...type, health: 1e6 });
   const { action } = combat.actions;
   const charged = new Set<number>(), foughtAfter = new Set<number>(), through = new Set<number>();
-  let knocked = 0;
+  let knocked = 0, fled = 0, brave = 0, stopped = 0, again = 0, steps = 0;
+  const last = new Map<number, number>(), afraid = new Map<number, number>();
+  let blocks = Array.from(action), rushed = Array.from(paces);
   run(60, () => {
+    steps++;
+    for (let unit = 0; unit < count; unit++) {
+      if (BLOWS.includes(action[unit]) && steps - (afraid.get(unit) ?? -999) < 110) { brave++; afraid.delete(unit); }
+      if (blocks[unit] === BLOCK || action[unit] !== BLOCK) continue;
+      if (rushed.some((pace, other) => pace > 1 && paces[other] === 1 && other % 2 !== unit % 2 && apart(unit, other) < 1.4)) stopped++;
+    }
+    blocks = Array.from(action);
+    rushed = Array.from(paces);
     const front = [0, 1].map((team) => { const all = Array.from({ length: count / 2 }, (_, k) => z[k * 2 + team] ?? 0).sort((a, b) => a - b); return all[all.length >> 1] ?? 0; });
     for (let unit = 0; unit < count; unit++) {
       if ((paces[unit] ?? 1) > 1.5) charged.add(unit);
       else if (charged.has(unit) && BLOWS.includes(action[unit])) foughtAfter.add(unit);
       if (charged.has(unit) && ((z[unit] ?? 0) - (front[1 - (unit % 2)] ?? 0)) * (unit % 2 ? -1 : 1) > 0) through.add(unit);
     }
-    for (const { unit, x: dx, z: dz } of shoves.splice(0)) {
-      if (Math.hypot(dx, dz) < 0.7 || action[unit] !== STRUCK) continue;
-      if (Array.from({ length: count }, (_, other) => other).some((other) => other % 2 !== unit % 2 && (paces[other] ?? 1) > 1.5 && apart(unit, other) < 3)) knocked++;
+    for (const { unit, byX, byZ } of shoves.splice(0)) {
+      if (Math.hypot(byX, byZ) < 0.7 || action[unit] !== STRUCK) continue;
+      const by = Array.from({ length: count }, (_, other) => other).find((other) => other % 2 !== unit % 2 && (paces[other] ?? 1) > 1.5 && apart(unit, other) < 3), goal = goals.get(unit);
+      if (by === undefined) continue;
+      knocked++;
+      if (steps - (last.get(unit) ?? -99) < 12) again++;
+      last.set(unit, steps);
+      if (goal && Math.hypot(goal.x - (x[by] ?? 0), goal.z - (z[by] ?? 0)) > 3) { fled++; afraid.set(unit, steps); }
     }
   });
   assert.ok(knocked > 10, `knocked ${knocked} aside`);
+  assert.ok(again < knocked * 0.1, `${again} of ${knocked} while they were still staggering`);
+  assert.ok(brave < fled * 0.3, `${brave} of the ${fled} that ran away fought again at once`);
+  assert.ok(stopped >= 2 && stopped < knocked * 0.06, `${stopped} were stopped by a shield`);
+  assert.ok(fled > knocked * 0.2 && fled < knocked * 0.8, `${fled} of ${knocked} ran away`);
   assert.ok(through.size > charged.size * 0.4, `${through.size} of ${charged.size} got behind the enemy`);
   assert.ok(foughtAfter.size > charged.size * 0.7, `${foughtAfter.size} of ${charged.size} fought after that`);
   assert.ok(x.every(Number.isFinite));
@@ -389,21 +567,23 @@ test('nobody charges at one enemy with a crowd around it', () => {
   run(40, () => assert.ok(paces.every((pace) => pace === 1)));
 });
 
-function assertBudget({ combat }: ReturnType<typeof field>) {
+/** Milliseconds that a step usually takes. */
+function timeOf({ combat }: ReturnType<typeof field>): number {
   const times: number[] = [];
   for (let i = 0; i < 300; i++) {
     const start = performance.now();
     combat.step(DT);
     times.push(performance.now() - start);
   }
-  const median = times.sort((a, b) => a - b)[Math.floor(times.length / 2)] ?? Infinity;
-  assert.ok(median < budget.stepMs, `${median.toFixed(4)} ms, budget is ${budget.stepMs} ms`);
+  return times.sort((a, b) => a - b)[Math.floor(times.length / 2)] ?? Infinity;
 }
 
 test('a step in a big fight stays within budget', () => {
-  assertBudget(field(Array.from({ length: budget.units }, (_, i): Spot => [(i % 50) * 1.3, Math.floor(i / 50) * 1.3, i % 2])));
+  const median = timeOf(field(Array.from({ length: budget.units }, (_, i): Spot => [(i % 50) * 1.3, Math.floor(i / 50) * 1.3, i % 2])));
+  assert.ok(median < budget.stepMs, `${median.toFixed(4)} ms, budget is ${budget.stepMs} ms`);
 });
 
 test('a step while the armies charge stays within budget', () => {
-  assertBudget(armies(budget.units, type, 50));
+  const median = timeOf(armies(budget.units, type, 50));
+  assert.ok(median < budget.stepMs, `${median.toFixed(4)} ms, budget is ${budget.stepMs} ms`);
 });

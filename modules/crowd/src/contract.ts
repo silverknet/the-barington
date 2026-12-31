@@ -26,9 +26,9 @@ export interface SpaceCommand {
 
 export interface ShoveCommand {
   readonly unit: number;
-  /** Metres it flies, sideways and forwards. */
-  readonly x: number;
-  readonly z: number;
+  /** Metres it flies, along x and z. */
+  readonly byX: number;
+  readonly byZ: number;
 }
 
 export interface RushCommand {
