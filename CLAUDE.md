@@ -2,7 +2,10 @@
 
 ## Hard rules
 
-1. **Modular, always.** Full separation between modules, no cheating. Modules communicate only through strictly defined contracts. Every API follows the same standard across the platform. No global variables.
+1. **Modular, always.** Modules communicate only through strictly defined contracts, and every API follows the same standard. No global variables, no cheating.
+   - **One owner:** each piece of data is changed by exactly one module. Others only read it.
+   - **Cut along the data:** modules that need each other for every unit are one module.
+   - **Too slow? Move the boundary, never break it.** Only with a measurement to prove it.
 2. **Optimization and framerate are always a priority.** Every performance budget is a test.
 3. **Red, green.** Define what we want to build, write the tests, then build until they pass.
 4. **No duplicated knowledge.** One source for each fact.
