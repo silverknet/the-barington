@@ -14,8 +14,7 @@
 ## Docs
 
 - [now](docs/now.md): current milestone and open decisions
-- [architecture](docs/architecture.md): code structure
 - [stack](docs/stack.md): tools and why
-- [assets](docs/assets.md): Blender, textures, style
+- How to program: `.claude/rules/`, loaded automatically for the files being worked on
 
 Keep this file short and up to date.

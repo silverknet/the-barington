@@ -7,6 +7,7 @@ const RECORD = 'guard/approved.json';
 /** Files that only change with Martin's approval. */
 const LOCKED = [
   /^CLAUDE\.md$/,
+  /^\.claude\/(rules\/|settings\.json$)/,
   /^(package|tsconfig(\.base)?)\.json$/,
   /^guard\/(?!approved\.json$)/,
   /^\.github\//,
