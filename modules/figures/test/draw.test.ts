@@ -26,7 +26,7 @@ const PAGE = (forceWebGL: boolean) => `<!doctype html><link rel="icon" href="dat
     poses: { from: [0, 0], to: [1, 1], mix: [0, 0.5] },
     teams: [0, 1],
     palette: { sky: '#a0c0e0', ground: '#608040', sun: '#ffffff', shade: '#8090a0', teams: ['#ff0000', '#0000ff'] },
-    rig: { near: shape, middle: shape, far: shape, clips: [], poses, boneCount: 1, walkSpeed: 1, swingLands: 0.5 },
+    rig: { near: shape, middle: shape, far: shape, clips: [], poses, boneCount: 1, walkSpeed: 1, runSpeed: 3 },
     materials: { team },
   });
   const scene = new Scene();

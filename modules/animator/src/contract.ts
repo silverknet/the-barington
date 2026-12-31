@@ -7,8 +7,13 @@ import type { UnitsView } from '@barington/units';
 export interface Movements {
   readonly ready: Clip;
   readonly walk: Clip;
+  readonly run: Clip;
   readonly swing: Clip;
+  readonly thrust: Clip;
+  readonly bash: Clip;
+  readonly block: Clip;
   readonly struck: Clip;
+  readonly taunt: Clip;
   readonly fall: Clip;
 }
 
@@ -17,8 +22,9 @@ export interface AnimatorDeps {
   readonly places: CrowdView;
   readonly actions: ActionsView;
   readonly movements: Movements;
-  /** Metres per second at which the feet of the walk do not slide. */
+  /** Metres per second at which the feet do not slide. */
   readonly walkSpeed: number;
+  readonly runSpeed: number;
 }
 
 /** The pose of every unit: a mix of two rows in the table of poses. */

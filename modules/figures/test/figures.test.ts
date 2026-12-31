@@ -8,7 +8,7 @@ import budget from '../budget.json' with { type: 'json' };
 const steel = { colour: '#808080', team: false, shine: 0.5, grain: 'brushed', grainSize: 0.5, grainDepth: 0.5 } as const;
 const materials: Materials = { steel, steelShaded: steel, steelDark: steel, mail: steel, brass: steel, leather: steel, leatherLight: steel, linen: steel, shadow: steel, team: steel, teamDark: steel, blade: steel, bladeGroove: steel };
 const shape = { points: [0, 0, 0, 1, 0, 0, 0, 1, 0], bones: [0, 0, 0], materials: [0, 0, 0], light: [0.25, 0.5, 0.75], triangles: [0, 1, 2] };
-const rig = { near: shape, middle: shape, far: shape, clips: [], poses: new Float32Array(12), boneCount: 1, walkSpeed: 1, swingLands: 0.5 };
+const rig = { near: shape, middle: shape, far: shape, clips: [], poses: new Float32Array(12), boneCount: 1, walkSpeed: 1, runSpeed: 3 };
 
 /** Units on a line away from a camera that looks along -z. */
 function setUp(distances: readonly number[]) {

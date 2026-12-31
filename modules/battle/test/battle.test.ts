@@ -5,10 +5,10 @@ import { createBattle } from '@barington/battle';
 import budget from '../budget.json' with { type: 'json' };
 
 const shape = { points: [0, 0, 0, 1, 0, 0, 0, 1, 0], bones: [0, 0, 0], materials: [0, 0, 0], light: [1, 1, 1], triangles: [0, 1, 2] };
-const clips = [['ready', 90, true], ['walk', 24, true], ['swing', 31, false], ['struck', 16, false], ['fall', 46, false]] as const;
+const clips = [['ready', 90, true, 0], ['walk', 24, true, 0], ['run', 18, true, 0], ['swing', 31, false, 0.5], ['thrust', 28, false, 0.44], ['bash', 29, false, 0.42], ['block', 25, false, 0], ['struck', 16, false, 0], ['taunt', 61, false, 0], ['fall', 46, false, 0]] as const;
 const rig = {
-  near: shape, middle: shape, far: shape, boneCount: 1, walkSpeed: 1.2, swingLands: 0.5, poses: new Float32Array(300 * 12),
-  clips: clips.map(([name, rows, repeats], i) => ({ name, rows, repeats, start: i * 60, seconds: rows / 30 })),
+  near: shape, middle: shape, far: shape, boneCount: 1, walkSpeed: 1.2, runSpeed: 3.2, poses: new Float32Array(1000 * 12),
+  clips: clips.map(([name, rows, repeats, lands], i) => ({ name, rows, repeats, lands, start: i * 100, seconds: rows / 30 })),
 };
 
 function setUp(unitCount: number, clipsOf = rig) {

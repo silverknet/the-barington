@@ -14,6 +14,8 @@ export interface Clip {
   readonly seconds: number;
   /** Whether the last row flows into the first. */
   readonly repeats: boolean;
+  /** When its blow lands, from 0 to 1. 0 for movements without a blow. */
+  readonly lands: number;
 }
 
 /** One version of the mesh. Every point follows exactly one bone. */
@@ -37,10 +39,9 @@ export interface Rig {
   /** Every pose of every movement: 12 numbers per bone, the top three rows of its matrix. */
   readonly poses: ArrayLike<number>;
   readonly boneCount: number;
-  /** Metres per second at which the feet of the walk do not slide. */
+  /** Metres per second at which the feet do not slide. */
   readonly walkSpeed: number;
-  /** When a swing hits, from 0 to 1. */
-  readonly swingLands: number;
+  readonly runSpeed: number;
 }
 
 /** Turns a skeleton with movements into plain tables that a graphics card can read for thousands of units at once. */

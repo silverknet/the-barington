@@ -24,6 +24,19 @@ export interface SpaceCommand {
   readonly space: number;
 }
 
+export interface ShoveCommand {
+  readonly unit: number;
+  /** Metres it flies, sideways and forwards. */
+  readonly x: number;
+  readonly z: number;
+}
+
+export interface RushCommand {
+  readonly unit: number;
+  /** How many times as fast as usual. 1 is a normal walk. */
+  readonly pace: number;
+}
+
 /** Where every unit is and looks, by unit number. Always shows the latest step. */
 export interface CrowdView {
   readonly x: ArrayLike<number>;
@@ -51,6 +64,10 @@ export interface Crowd {
    * Units that were just placed want none.
    */
   keepSpace(command: SpaceCommand): void;
+  /** Knocks a unit away, whatever it is doing. It bumps into those behind it. */
+  shove(command: ShoveCommand): void;
+  /** Lets a unit run. Above a pace of 1 it waits for nobody: it takes the gaps it sees and pushes through the rest. */
+  rush(command: RushCommand): void;
   /** Lets others walk through it from now on, for units that lie on the ground. */
   makeRoom(unit: number): void;
   /** Advances time by dt seconds. */

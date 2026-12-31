@@ -8,7 +8,7 @@ function arm() {
   const shoulder = new Bone(), elbow = new Bone();
   shoulder.name = 'shoulder'; elbow.name = 'elbow'; elbow.position.y = 1; shoulder.add(elbow);
   const root = new Group();
-  root.userData = { walkSpeed: 1.5, swingLands: 0.4, repeats: 'wave' };
+  root.userData = { walkSpeed: 1.5, runSpeed: 3.5, lands: 'lift=0.4', repeats: 'wave' };
   root.add(shoulder);
   root.updateMatrixWorld(true);
   const skeleton = new Skeleton([shoulder, elbow]);
@@ -43,7 +43,7 @@ function hand({ poses, boneCount, near }: ReturnType<typeof bakeRig>, row: numbe
 test('every movement has its own rows, 30 per second', () => {
   const { clips, poses, boneCount } = bakeRig(arm());
   assert.equal(boneCount, 2);
-  assert.deepEqual(clips, [{ name: 'wave', start: 0, rows: 30, seconds: 1, repeats: true }, { name: 'lift', start: 30, rows: 16, seconds: 0.5, repeats: false }]);
+  assert.deepEqual(clips, [{ name: 'wave', start: 0, rows: 30, seconds: 1, repeats: true, lands: 0 }, { name: 'lift', start: 30, rows: 16, seconds: 0.5, repeats: false, lands: 0.4 }]);
   assert.equal(poses.length, 46 * 2 * 12);
 });
 
@@ -68,8 +68,14 @@ test('reads the shape, its materials and its light', () => {
 });
 
 test('passes on the facts the movements were made with', () => {
-  const { walkSpeed, swingLands } = bakeRig(arm());
-  assert.deepEqual([walkSpeed, swingLands], [1.5, 0.4]);
+  const { walkSpeed, runSpeed } = bakeRig(arm());
+  assert.deepEqual([walkSpeed, runSpeed], [1.5, 3.5]);
+});
+
+test('a model may have no blows at all', () => {
+  const { scene, animations } = arm();
+  scene.userData = { walkSpeed: 1.5, runSpeed: 3.5, repeats: 'wave' };
+  assert.deepEqual(bakeRig({ scene, animations }).clips.map(({ lands }) => lands), [0, 0]);
 });
 
 test('says what is wrong with a model it cannot use', () => {

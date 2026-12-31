@@ -234,15 +234,96 @@ test('steps back while it keeps looking at a point', () => {
   assert.ok((crowd.view.ahead[0] ?? NaN) < -1.5, `goes ${crowd.view.ahead[0]} m/s ahead`);
 });
 
+test('a shove moves a unit as far as it says, fast at first, and then it is over', () => {
+  const crowd = crowdOf(1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.shove({ unit: 0, x: 1.2, z: 0 });
+  run(crowd, 0.2);
+  assert.ok(at(crowd, 0).x > 0.7, `${at(crowd, 0).x} metres after a fifth of a second`);
+  run(crowd, 2);
+  assert.ok(Math.abs(at(crowd, 0).x - 1.2) < 0.08 && at(crowd, 0).z === 0, `ends at ${at(crowd, 0).x}`);
+  assert.ok((crowd.view.speed[0] ?? NaN) < 0.01);
+  assert.ok((crowd.view.facingZ[0] ?? NaN) > 0.99, 'still looks the same way');
+});
+
+test('two shoves at once count both', () => {
+  const crowd = crowdOf(1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.shove({ unit: 0, x: 0.5, z: 0 });
+  crowd.shove({ unit: 0, x: 0, z: 0.5 });
+  run(crowd, 2);
+  assert.ok(Math.hypot(at(crowd, 0).x - 0.5, at(crowd, 0).z - 0.5) < 0.05);
+});
+
+test('a shoved unit bumps into those behind it', () => {
+  const crowd = crowdOf(3);
+  for (const unit of [0, 1, 2]) crowd.place({ unit, x: unit * 1.05, z: 0, ...standing });
+  crowd.shove({ unit: 0, x: 1.5, z: 0 });
+  run(crowd, 1);
+  assert.ok(at(crowd, 1).x > 1.2 && at(crowd, 2).x > 2.2, `${at(crowd, 1).x} and ${at(crowd, 2).x}`);
+  assert.ok(closestPair(crowd, 3) > 0.9);
+});
+
+test('someone who rushes runs, until told to walk again', () => {
+  const crowd = crowdOf(1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.go({ unit: 0, x: 100, z: 0 });
+  crowd.rush({ unit: 0, pace: 2 });
+  run(crowd, 2);
+  assert.ok(Math.abs((crowd.view.speed[0] ?? NaN) - 4) < 0.1, `${crowd.view.speed[0]} m/s`);
+  crowd.rush({ unit: 0, pace: 1 });
+  run(crowd, 2);
+  assert.ok(Math.abs((crowd.view.speed[0] ?? NaN) - 2) < 0.1, `${crowd.view.speed[0]} m/s`);
+});
+
+/** Three ranks that hardly leave a gap, and one unit that wants to get to the other side. How far it comes in five seconds. */
+function breakThrough(pace: number) {
+  const files = 15, count = files * 3 + 1, last = count - 1;
+  const crowd = crowdOf(count);
+  for (let unit = 0; unit < last; unit++) {
+    crowd.place({ unit, x: ((unit % files) - 7 + (Math.floor(unit / files) % 2) / 2) * 1.25, z: Math.floor(unit / files) * 1.25, ...standing });
+    crowd.keepSpace({ unit, space: 0.3 });
+  }
+  crowd.place({ unit: last, x: 0, z: -5, ...standing });
+  crowd.go({ unit: last, x: 0, z: 9 });
+  crowd.rush({ unit: last, pace });
+  run(crowd, 5);
+  const moved = Array.from({ length: last }, (_, unit) => Math.hypot(at(crowd, unit).x - ((unit % files) - 7 + (Math.floor(unit / files) % 2) / 2) * 1.25, at(crowd, unit).z - Math.floor(unit / files) * 1.25));
+  return { z: at(crowd, last).z, x: at(crowd, last).x, furthest: Math.max(...moved), crowd, count };
+}
+
+test('someone who rushes breaks through a line that stops others', () => {
+  const walker = breakThrough(1), runner = breakThrough(2);
+  assert.ok(walker.z < 0, `the walker came to ${walker.z}`);
+  assert.ok(runner.z > 5 && Math.abs(runner.x) < 3, `the runner came to ${runner.x}, ${runner.z}`);
+  assert.ok(runner.furthest > 0.3 && runner.furthest < 1.5, `pushed someone ${runner.furthest} metres`);
+  assert.ok(closestPair(runner.crowd, runner.count) > 0.85, 'and nobody ends up inside another');
+});
+
+test('a unit that is placed forgets shoves and rushes', () => {
+  const crowd = crowdOf(1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.rush({ unit: 0, pace: 2 });
+  crowd.shove({ unit: 0, x: 5, z: 0 });
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.step(DT);
+  assert.deepEqual(at(crowd, 0), { x: 0, z: 0 });
+  crowd.go({ unit: 0, x: 0, z: 50 });
+  run(crowd, 2);
+  assert.ok(Math.abs((crowd.view.speed[0] ?? NaN) - 2) < 0.1);
+});
+
 test('a step in a dense fight stays within budget', () => {
   const crowd = crowdOf(budget.units);
   const side = Math.ceil(Math.sqrt(budget.units));
   for (let unit = 0; unit < budget.units; unit++) {
     crowd.place({ unit, x: (unit % side) * 1.1, z: Math.floor(unit / side) * 1.1, ...standing });
     crowd.go({ unit, x: side / 2, z: side / 2 });
+    if (unit % 20 === 0) crowd.rush({ unit, pace: 2 });
   }
   const times: number[] = [];
   for (let i = 0; i < 300; i++) {
+    for (let k = 0; k < 10; k++) crowd.shove({ unit: (i * 7 + k * 191) % budget.units, x: 0.5, z: 0.2 });
     const start = performance.now();
     crowd.step(DT);
     times.push(performance.now() - start);
