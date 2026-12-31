@@ -13,7 +13,7 @@
     "assets": "node guard/assets.ts",
     "measure": "node guard/measure.ts",
     "check": "node guard/check.ts",
-    "test": "node --test \"guard/*.test.ts\" \"modules/*/test/*.test.ts\"",
+    "test": "node guard/run-tests.ts",
     "approve": "node guard/approve.ts"
   },
   "devDependencies": {

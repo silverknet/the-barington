@@ -77,9 +77,12 @@ async function reportOf(html: string): Promise<unknown> {
   }
 }
 
-for (const backend of ['webgl', 'webgpu']) {
+/** On WebGPU, three.js draws one extra triangle over the whole picture to convert its colours. */
+const COSTS = { webgl: { drawCalls: 1, triangles: 12 }, webgpu: { drawCalls: 2, triangles: 13 } };
+
+for (const backend of ['webgl', 'webgpu'] as const) {
   test(`draws with ${backend} in a real browser`, { timeout: 30_000 }, async () => {
-    assert.deepEqual(await reportOf(PAGE(backend)), { size: [400, 200], aspect: 2, middle: [255, 0, 0], corner: [0, 0, 255], honest: true, drawCalls: 1, triangles: 12 });
+    assert.deepEqual(await reportOf(PAGE(backend)), { size: [400, 200], aspect: 2, middle: [255, 0, 0], corner: [0, 0, 255], honest: true, ...COSTS[backend] });
   });
 
   test(`draws shadows with ${backend}, and counts them`, { timeout: 30_000 }, async () => {
