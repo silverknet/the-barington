@@ -1,6 +1,13 @@
 # Now
 
-Built: the module checks in `guard/` and two modules, `units` and `movement`. No graphics yet.
+Built: the module checks in `guard/`, and the first picture: 2,000 walking units in the browser, on WebGL and WebGPU.
+
+- `npm run dev` starts it. Add `?backend=webgpu&units=5000` to the address to compare.
+- `npm run measure` compares both on this machine. It takes about four minutes and opens windows.
+
+Not there yet: units walk through each other, the walk is a simple bounce, and soldier and colours are placeholders.
+
+One test is red until the renderer is chosen: `draws with webgpu` expects 1 draw call, but three.js always adds a second one on WebGPU to convert colours.
 
 ## Next for the checks
 
@@ -28,6 +35,6 @@ Done when:
 | Decision | How we settle it |
 |---|---|
 | Art direction | Martin names two or three reference games |
-| WebGL or WebGPU renderer, which also sets the shader language | Test 2,000 animated units in both |
+| WebGL or WebGPU renderer, which also sets the shader language | Measured, see [stack](stack.md). Recommended: WebGL |
 | First game: RTS or survival | After milestone 1 |
 | Storing `.blend` files: Git LFS or plain git | Before the first hand-made asset |

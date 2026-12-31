@@ -28,3 +28,11 @@ test('shows the slowest frame, which an average would hide', () => {
   hud.record({ ...frame, frameMs: 100 });
   assert.match(texts.join(), /slowest 100\.0 ms/);
 });
+
+test('remembers a slow frame that came before fast ones', () => {
+  const texts: string[] = [];
+  const hud = createHud({ write: (text) => { texts.push(text); } });
+  hud.record({ ...frame, frameMs: 100 });
+  for (let i = 0; i < 40; i++) hud.record(frame);
+  assert.match(texts.join(), /slowest 100\.0 ms/);
+});

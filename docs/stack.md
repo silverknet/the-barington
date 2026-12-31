@@ -14,6 +14,7 @@ A new dependency needs a row here with a reason.
 | Blender 5.3 | Modelling and level editing, scriptable without opening it | |
 | Node's own test runner | Runs TypeScript directly, no extra dependency | |
 | oxc-parser | Reads code for our module checks. typescript-eslint does not support TypeScript 7 yet | |
+| Playwright | Tests and measures the game in the Chrome that is already installed | |
 | glTF Transform | Compresses and checks exported models | |
 
 ## Why one file per unit type
@@ -21,6 +22,20 @@ A new dependency needs a row here with a reason.
 Two open-source RTS games, 0 A.D. and OpenRA, also keep unit facts apart from logic. But their units build on many levels: to understand one, you read about 6 files in 0 A.D. and 13 definitions in OpenRA. So ours build on at most one other. Classes and a full entity component system were rejected as harder to read and debug for a small team.
 
 The weak spot is logic that only one unit has. It goes in a named ability with its own file.
+
+## WebGL or WebGPU
+
+Walking units with shadows at 2880 × 1800 on the M4, December 2026. Milliseconds, range of two runs of `npm run measure`:
+
+| Units | Our code, WebGL | Our code, WebGPU | Uncapped frame, WebGL | Uncapped frame, WebGPU |
+|---|---|---|---|---|
+| 2,000 | 0.4–0.6 | 1.0–1.5 | 4.2–5.0 | 1.7–2.0 |
+| 10,000 | 0.9 | 1.9 | 4.9–8.2 | 3.1–5.8 |
+| 40,000 | 2.5 | 3.5–3.6 | 13.6–14.0 | 12.1–13.6 |
+
+A frame at 60 fps may take 16.7. "Our code" is processor time, including three.js. "Uncapped" is the average frame with no limit on the frame rate.
+
+Recommended: WebGL. Both have plenty of room at 2,000 units, and WebGL leaves more processor time for game logic. Reconsider if the graphics card becomes the limit, or if we want it to simulate units itself, which needs WebGPU. Not tested: other computers, and skeletal animation.
 
 ## Why no physics engine yet
 

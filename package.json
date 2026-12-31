@@ -9,6 +9,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "vite",
+    "measure": "node guard/measure.ts",
     "check": "node guard/check.ts",
     "test": "node --test \"guard/*.test.ts\" \"modules/*/test/*.test.ts\"",
     "approve": "node guard/approve.ts"
