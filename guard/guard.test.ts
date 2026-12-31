@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -18,14 +18,14 @@ function project(name: string, edits: Readonly<Record<string, Edit>> = {}): stri
   const root = join(sandbox, name.replace(/\W+/g, '-'));
   cpSync(join(HERE, 'clean'), root, { recursive: true });
   cpSync(join(HERE, '../tsconfig.base.json'), join(root, 'tsconfig.base.json'));
-  mkdirSync(join(root, 'node_modules/@clean'), { recursive: true });
-  for (const module of ['store', 'reader']) symlinkSync(join(root, 'modules', module), join(root, 'node_modules/@clean', module));
   for (const [path, edit] of Object.entries(edits)) {
     const file = join(root, path);
     if (edit === null) { rmSync(file); continue; }
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, typeof edit === 'string' ? edit : edit(readFileSync(file, 'utf8')));
   }
+  mkdirSync(join(root, 'node_modules/@clean'), { recursive: true });
+  for (const module of readdirSync(join(root, 'modules'))) symlinkSync(join(root, 'modules', module), join(root, 'node_modules/@clean', module));
   return root;
 }
 

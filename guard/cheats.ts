@@ -17,7 +17,19 @@ const swap = (from: string, to: string): Edit => (old) => {
   if (!old.includes(from)) throw new Error('cheat no longer applies: ' + from);
   return old.replace(from, to);
 };
-const LONG_FUNCTION = (name: string, a: string, b: string) => `export function ${name}(${a}: number, ${b}: number): number {
+const ROUND = 'modules/round/';
+const ITEMS = 'modules/items/';
+const needs = (dependency: string): Edit => swap('"exports"', `"dependencies": { "${dependency}": "*" }, "exports"`);
+/** A complete, well-shaped module, so its dependency is the only thing wrong with it. */
+const extraModule = (dependency: string) => ({
+  'modules/extra/package.json': `{ "name": "@clean/extra", "private": true, "type": "module", "kind": "system", "exports": { ".": "./src/index.ts" }, "dependencies": { "${dependency}": "*" } }`,
+  'modules/extra/tsconfig.json': '{ "extends": "../../tsconfig.base.json", "include": ["src"] }',
+  'modules/extra/src/contract.ts': 'export interface Extra { go(): number }',
+  'modules/extra/src/index.ts': "export type * from './contract.ts';\nexport { createExtra } from './extra.ts';",
+  'modules/extra/src/extra.ts': "import type { Extra } from './contract.ts';\nexport function createExtra(): Extra { return { go: () => 1 }; }",
+  'modules/extra/test/extra.test.ts': "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { createExtra } from '@clean/extra';\ntest('goes', () => { assert.equal(createExtra().go(), 1); });",
+});
+const LONG_FUNCTION =(name: string, a: string, b: string) => `export function ${name}(${a}: number, ${b}: number): number {
   let best = 0;
   for (let i = 0; i < ${a}; i++) { const d = i * ${b} + 3; if (d > best && d % 2 === 0) best = d; }
   return best;
@@ -100,6 +112,35 @@ export const cheats: readonly Cheat[] = [
   // Slow contracts: one object per unit cost about 35 times more than whole arrays
   { name: 'returns a list of objects from a module that steps', rule: 'slow-contract', files: { [STORE + 'src/contract.ts']: swap('add(value', 'all(): readonly { readonly id: number }[];\n  add(value') } },
   { name: 'exposes a list of objects from a module that steps', rule: 'slow-contract', files: { [STORE + 'src/contract.ts']: swap('add(value', 'readonly all: ReadonlyArray<ValuesView>;\n  add(value') } },
+
+  // Four kinds of module: system, library, data, app
+  { name: 'does not say what kind of module it is', rule: 'config', files: { [STORE + 'package.json']: swap('"kind": "system", ', '') } },
+  { name: 'invents its own kind', rule: 'config', files: { [STORE + 'package.json']: swap('"system"', '"helper"') } },
+  { name: 'puts a data file in a system', rule: 'config', files: { [STORE + 'data/cheat.json']: '{}' } },
+
+  // Only the app connects modules
+  { name: 'a system creates another system', rule: 'wiring', files: inReader("import { createStore } from '@clean/store';\nexport const make = () => createStore();") },
+  { name: 'a system passes another system along', rule: 'wiring', files: inReader("export { createStore } from '@clean/store';") },
+  { name: 'a system loads another system at runtime', rule: 'wiring', files: inReader("export const load = () => import('@clean/store');") },
+  { name: 'a system reads data itself instead of getting it', rule: 'wiring', files: { [READER + 'package.json']: swap('"@clean/store": "*"', '"@clean/store": "*", "@clean/items": "*"'), ...inReader("import { items } from '@clean/items';\nexport const weight = () => items.stone.weight;") } },
+  { name: 'a test uses another real system', rule: 'wiring', files: { [READER + 'test/reader.test.ts']: add("export { createStore } from '@clean/store';") } },
+  { name: 'a module depends on the app', rule: 'wiring', files: extraModule('@clean/app') },
+  { name: 'a library depends on a system', rule: 'wiring', files: { [ROUND + 'package.json']: needs('@clean/store') } },
+  { name: 'data depends on a system', rule: 'wiring', files: { [ITEMS + 'package.json']: needs('@clean/store') } },
+
+  // Data holds facts, not logic
+  { name: 'puts logic in a data module', rule: 'kind', files: { [ITEMS + 'src/cheat.ts']: 'export const double = (value: number) => value * 2;' } },
+  { name: 'promises behaviour in a data contract', rule: 'kind', files: { [ITEMS + 'src/contract.ts']: add('export interface Worker { work(): void }') } },
+  { name: 'writes facts in code, where Blender cannot read them', rule: 'kind', files: { [ITEMS + 'src/items.ts']: swap('{ stone }', "{ stone: { ...stone, weight: 9 } }") } },
+  { name: 'leaves a data file unused', rule: 'kind', files: { [ITEMS + 'data/ghost.json']: '{ "name": "ghost", "weight": 1 }' } },
+  { name: 'has data that does not fit its contract', rule: 'compile', files: { [ITEMS + 'data/stone.json']: '{ "name": "stone" }' } },
+
+  // Libraries are pure functions
+  { name: 'a library exports a function the contract does not name', rule: 'contract', files: { [ROUND + 'src/round.ts']: add('export const triple = (value: number) => value * 3;'), [ROUND + 'src/index.ts']: add("export { triple } from './round.ts';") } },
+  { name: 'a library exports a fact', rule: 'contract', files: { [ROUND + 'src/contract.ts']: add('export type Limit = number;'), [ROUND + 'src/cheat.ts']: "import type { Limit } from './contract.ts';\nexport const limit: Limit = 8;", [ROUND + 'src/index.ts']: add("export { limit } from './cheat.ts';") } },
+  { name: 'a library hands out something with state', rule: 'contract', files: { [ROUND + 'src/contract.ts']: add('export interface Counter { next(): number }\nexport type CreateCounter = () => Counter;'), [ROUND + 'src/cheat.ts']: "import type { CreateCounter } from './contract.ts';\nexport const createCounter: CreateCounter = () => { let n = 0; return { next: () => ++n }; };", [ROUND + 'src/index.ts']: add("export { createCounter } from './cheat.ts';") } },
+  { name: 'a library reads the clock', rule: 'impure', files: { [ROUND + 'src/cheat.ts']: 'export const now = () => Date.now();' } },
+  { name: 'uses random numbers without a seed', rule: 'global', files: inStore('export const roll = () => Math.random();') },
 
   // Copied knowledge
   { name: 'copies a function with new names', rule: 'duplicate', files: { ...inStore(LONG_FUNCTION('bestEven', 'n', 'k')), ...inReader(LONG_FUNCTION('findTop', 'size', 'scale')) } },

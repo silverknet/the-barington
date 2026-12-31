@@ -17,4 +17,6 @@
 - [stack](docs/stack.md): tools and why
 - How to program: `.claude/rules/`, loaded automatically for the files being worked on
 
+**Improve how we work.** Better structure and methods are always encouraged as we learn more. Raise the idea with Martin before changing anything.
+
 Keep this file short and up to date.

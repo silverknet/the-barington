@@ -1,0 +1,1 @@
+{ "name": "@clean/app", "private": true, "type": "module", "kind": "app", "exports": { ".": "./src/index.ts" }, "dependencies": { "@clean/items": "*", "@clean/reader": "*", "@clean/store": "*" } }

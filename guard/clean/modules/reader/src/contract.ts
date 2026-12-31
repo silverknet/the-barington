@@ -6,4 +6,5 @@ export interface ReaderDeps {
 
 export interface Reader {
   total(): number;
+  halfTotal(): number;
 }

@@ -1,1 +1,1 @@
-{ "name": "@clean/store", "private": true, "type": "module", "exports": { ".": "./src/index.ts" } }
+{ "name": "@clean/store", "private": true, "type": "module", "kind": "system", "exports": { ".": "./src/index.ts" } }

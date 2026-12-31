@@ -1,1 +1,1 @@
-{ "name": "@clean/reader", "private": true, "type": "module", "exports": { ".": "./src/index.ts" }, "dependencies": { "@clean/store": "*" } }
+{ "name": "@clean/reader", "private": true, "type": "module", "kind": "system", "exports": { ".": "./src/index.ts" }, "dependencies": { "@clean/store": "*", "@clean/round": "*" } }
