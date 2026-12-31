@@ -9,16 +9,16 @@ const movements = { ready: clip('ready', 0, 90, true), walk: clip('walk', 90, 24
 
 function setUp(count = 1) {
   const alive = new Uint8Array(count).fill(1);
-  const speed = new Float32Array(count), action = new Uint8Array(count), begun = new Uint16Array(count);
+  const speed = new Float32Array(count), ahead = new Float32Array(count), action = new Uint8Array(count), begun = new Uint16Array(count);
   const zeros = new Float32Array(count);
-  const animator = createAnimator({ units: { end: count, alive }, places: { x: zeros, z: zeros, facingX: zeros, facingZ: zeros, speed }, actions: { action, begun }, movements, walkSpeed: 1.5 });
+  const animator = createAnimator({ units: { end: count, alive }, places: { x: zeros, z: zeros, facingX: zeros, facingZ: zeros, speed, ahead }, actions: { action, begun }, movements, walkSpeed: 1.5 });
   const run = (seconds: number) => { for (let i = 0; i < Math.round(seconds * 60); i++) animator.step(1 / 60); };
   const begin = (unit: number, what: number) => { action[unit] = what; begun[unit] = (begun[unit] ?? 0) + 1; };
   const { from, to, mix } = animator.poses;
   /** The row it shows, somewhere between two. */
   const row = (unit = 0) => (from[unit] ?? NaN) + ((to[unit] ?? NaN) - (from[unit] ?? NaN)) * (mix[unit] ?? NaN);
   const inside = ({ start, rows }: { readonly start: number; readonly rows: number }, unit = 0) => [from[unit], to[unit]].every((value) => value !== undefined && value >= start && value < start + rows);
-  return { alive, speed, animator, run, begin, row, inside, from, to, mix };
+  return { alive, speed, ahead, animator, run, begin, row, inside, from, to, mix };
 }
 
 test('stands ready, and breathes', () => {
@@ -41,6 +41,18 @@ test('walks when it moves, and the feet keep up with the ground', () => {
   speed[0] = 3;
   run(0.4);
   assert.ok(Math.abs(row() - start) < 0.01, 'twice as fast at twice the speed');
+});
+
+test('walks backwards when it steps back', () => {
+  const { speed, ahead, run, row, inside } = setUp();
+  speed[0] = 0.75;
+  ahead[0] = -0.75;
+  run(0.5);
+  const start = row();
+  run(0.2);
+  assert.ok(inside(movements.walk));
+  const moved = (row() - start + movements.walk.rows) % movements.walk.rows;
+  assert.ok(Math.abs(moved - (movements.walk.rows - 3)) < 0.1, `moved ${moved} rows`);
 });
 
 test('the last row of a repeating movement flows into the first', () => {

@@ -1,4 +1,4 @@
-import type { CrowdView } from '@barington/crowd';
+import type { CrowdView, SpaceCommand } from '@barington/crowd';
 import type { MoveCommand } from '@barington/movement';
 import type { UnitType } from '@barington/unit-types';
 import type { UnitsView } from '@barington/units';
@@ -23,6 +23,7 @@ export interface Orders {
   go(command: MoveCommand): void;
   stop(unit: number): void;
   face(command: MoveCommand): void;
+  keepSpace(command: SpaceCommand): void;
   makeRoom(unit: number): void;
 }
 
@@ -47,7 +48,10 @@ export interface EnlistCommand {
   readonly type: UnitType;
 }
 
-/** Finds enemies, walks to them and fights until one side is gone. */
+/**
+ * Finds enemies, walks to them and fights until one side is gone.
+ * Every unit has its own character. A few fight, the others hold back and step in when there is room.
+ */
 export interface Combat {
   /** Makes a unit fight for a team. Do this once after it spawns. */
   enlist(command: EnlistCommand): void;

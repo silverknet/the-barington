@@ -9,28 +9,38 @@ const NONE = 0, SWING = 1, STRUCK = 2, FALL = 3;
 const type = { health: 30, damage: 10, reach: 1.5, rest: 0.5, speed: 2, radius: 0.5 };
 
 /** Units that stand where the test puts them, and remember their orders. */
-function field(places: readonly (readonly [x: number, z: number, team: number])[], fighter: EnlistCommand['type'] = type, turns = true) {
+function field(places: readonly (readonly [x: number, z: number, team: number])[], fighter: EnlistCommand['type'] = type, turns = true, walks = false) {
   const count = places.length;
   const alive = new Uint8Array(count).fill(1);
   const x = Float32Array.from(places, ([value]) => value), z = Float32Array.from(places, ([, value]) => value);
   const facingX = new Float32Array(count), facingZ = new Float32Array(count).fill(1);
   const goals = new Map<number, MoveCommand>();
-  const roomy: number[] = [], removed: number[] = [], faced: number[] = [];
+  const roomy: number[] = [], removed: number[] = [], faced: number[] = [], spaces: number[] = [];
   const combat = createCombat({
     units: { end: count, alive },
-    places: { x, z, facingX, facingZ, speed: new Float32Array(count) },
+    places: { x, z, facingX, facingZ, speed: new Float32Array(count), ahead: new Float32Array(count) },
     orders: {
       go(command) { goals.set(command.unit, command); },
       stop(unit) { goals.delete(unit); },
       face({ unit, x: toX, z: toZ }) { faced.push(unit); if (!turns) return; const dx = toX - (x[unit] ?? 0), dz = toZ - (z[unit] ?? 0), length = Math.hypot(dx, dz); facingX[unit] = dx / length; facingZ[unit] = dz / length; },
+      keepSpace({ unit, space }) { spaces[unit] = space; },
       makeRoom(unit) { roomy.push(unit); },
     },
     remove(unit) { removed.push(unit); alive[unit] = 0; },
     swingSeconds: 1, struckSeconds: 0.5, swingLands: 0.5, lieSeconds: 4,
   });
   places.forEach(([, , team], unit) => combat.enlist({ unit, team, type: fighter }));
-  const run = (seconds: number, each = () => {}) => { for (let time = 0; time < seconds - 1e-9; time += DT) { combat.step(DT); each(); } };
-  return { combat, goals, roomy, removed, faced, x, z, alive, run };
+  /** Walks straight to where it was sent, through everybody. */
+  const walk = () => {
+    for (const { unit, x: toX, z: toZ } of goals.values()) {
+      const dx = toX - (x[unit] ?? 0), dz = toZ - (z[unit] ?? 0), share = Math.min(1, (fighter.speed * DT) / (Math.hypot(dx, dz) + 1e-9));
+      x[unit] = (x[unit] ?? 0) + dx * share;
+      z[unit] = (z[unit] ?? 0) + dz * share;
+    }
+  };
+  const run = (seconds: number, each = () => {}) => { for (let time = 0; time < seconds - 1e-9; time += DT) { combat.step(DT); if (walks) walk(); each(); } };
+  const apart = (a: number, b: number) => Math.hypot((x[a] ?? NaN) - (x[b] ?? NaN), (z[a] ?? NaN) - (z[b] ?? NaN));
+  return { combat, goals, roomy, removed, faced, spaces, x, z, alive, run, apart };
 }
 
 test('walks to the nearest enemy, but not into it', () => {
@@ -147,6 +157,58 @@ test('a new unit with a used number starts fresh', () => {
   combat.enlist({ unit, team: combat.teams[1 - unit] ?? 0, type });
   run(1);
   assert.equal(combat.actions.action[unit], NONE);
+});
+
+/** One enemy that nobody can bring down, in the middle of a ring. */
+const besieged = (attackers: number) => field([[0, 0, 1], ...Array.from({ length: attackers }, (_, i) => [Math.cos(i * 2.4) * 8, Math.sin(i * 2.4) * 8, 0] as const)], { ...type, damage: 0 }, true, true);
+
+test('a few fight, the others wait at a distance and watch', () => {
+  const { spaces, run, apart, x, z } = besieged(16);
+  run(10);
+  let most = 0;
+  const waiting = new Set(Array.from({ length: 16 }, (_, i) => i + 1));
+  run(6, () => {
+    let close = 0;
+    for (let unit = 1; unit <= 16; unit++) if (apart(0, unit) <= type.reach) { close++; waiting.delete(unit); }
+    most = Math.max(most, close);
+  });
+  assert.ok(most >= 2 && most <= 5, `${most} at once`);
+  assert.ok(waiting.size >= 5, `${waiting.size} never went in`);
+  const distances = [...waiting].map((unit) => apart(0, unit));
+  assert.ok(distances.every((distance) => distance > 1.9 && distance < 6), `waits at ${distances.map((one) => one.toFixed(1)).join()}`);
+  assert.ok(new Set(distances.map((distance) => distance.toFixed(1))).size > 3, 'each at a distance of its own');
+  assert.ok([...waiting].every((unit) => (spaces[unit] ?? 0) > 0.4), 'with space around them');
+  const before = [...waiting].map((unit) => [x[unit], z[unit]]);
+  run(0.5);
+  const moved = [...waiting].filter((unit, i) => x[unit] !== before[i]?.[0] || z[unit] !== before[i]?.[1]);
+  assert.ok(moved.length <= waiting.size / 2, 'most of them stand still');
+});
+
+test('when a fighter is gone, someone else steps in', () => {
+  const { alive, run, apart } = besieged(8);
+  run(10);
+  const close = () => [1, 2, 3, 4, 5, 6, 7, 8].filter((unit) => alive[unit] === 1 && apart(0, unit) <= type.reach);
+  for (let round = 0; round < 4; round++) { for (const unit of close()) alive[unit] = 0; run(4); }
+  let anyone = false;
+  run(4, () => { anyone ||= close().length > 0; });
+  assert.ok(anyone || Array.from(alive).filter(Boolean).length === 1);
+});
+
+test('fighters do not stand rooted to the spot', () => {
+  const { run, x, z } = field([[0, 0, 0], [1.3, 0, 1]], { ...type, damage: 0 }, true, true);
+  const spots = new Set<string>();
+  run(30, () => spots.add(`${Math.round((x[0] ?? NaN) * 4)},${Math.round((z[0] ?? NaN) * 4)}`));
+  assert.ok(spots.size > 4, `${spots.size} different spots`);
+});
+
+test('no two duels go the same way', () => {
+  const duels = 12;
+  const { combat, run } = field(Array.from({ length: duels * 2 }, (_, i) => [Math.floor(i / 2) * 100 + (i % 2) * 1.3, 0, i % 2] as const), { ...type, health: 60 }, true, true);
+  const ends = new Map<number, number>();
+  let steps = 0;
+  run(60, () => { steps++; Array.from(combat.actions.action).forEach((action, unit) => { const duel = unit >> 1; if (action === FALL && !ends.has(duel)) ends.set(duel, steps); }); });
+  assert.equal(ends.size, duels, 'every duel ends');
+  assert.ok(new Set([...ends.values()].map((end) => Math.round(end * DT))).size > 5, `end after ${[...ends.values()].map((end) => (end * DT).toFixed(0)).join()} seconds`);
 });
 
 test('a step in a big fight stays within budget', () => {

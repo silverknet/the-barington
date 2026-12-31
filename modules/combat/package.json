@@ -4,5 +4,5 @@
   "type": "module",
   "kind": "system",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@barington/movement": "*", "@barington/crowd": "*", "@barington/unit-types": "*", "@barington/units": "*" }
+  "dependencies": { "@barington/chance": "*", "@barington/movement": "*", "@barington/crowd": "*", "@barington/unit-types": "*", "@barington/units": "*" }
 }

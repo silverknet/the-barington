@@ -4,5 +4,5 @@
   "type": "module",
   "kind": "system",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@barington/animator": "*", "@barington/crowd": "*", "@barington/materials": "*", "@barington/patterns": "*", "@barington/rig": "*", "@barington/style": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0", "playwright-core": "1.66.1", "vite": "8.4.6" }
+  "dependencies": { "@barington/chance": "*", "@barington/animator": "*", "@barington/crowd": "*", "@barington/materials": "*", "@barington/patterns": "*", "@barington/rig": "*", "@barington/style": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0", "playwright-core": "1.66.1", "vite": "8.4.6" }
 }

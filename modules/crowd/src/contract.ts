@@ -18,6 +18,12 @@ export interface PlaceCommand {
   readonly radius: number;
 }
 
+export interface SpaceCommand {
+  readonly unit: number;
+  /** Metres of free space around it. */
+  readonly space: number;
+}
+
 /** Where every unit is and looks, by unit number. Always shows the latest step. */
 export interface CrowdView {
   readonly x: ArrayLike<number>;
@@ -27,17 +33,24 @@ export interface CrowdView {
   readonly facingZ: ArrayLike<number>;
   /** Metres per second it really moves, also when it is pushed or blocked. */
   readonly speed: ArrayLike<number>;
+  /** The part of that speed in the direction it looks. Negative when it steps back. */
+  readonly ahead: ArrayLike<number>;
 }
 
 /** Walks units to where they should be, around each other. */
 export interface Crowd {
   /** Puts a unit somewhere, standing still. Do this once after it spawns. */
   place(command: PlaceCommand): void;
-  /** Sends a unit to a point. It looks where it walks. */
+  /** Sends a unit to a point. It looks where it walks. Blocked units stand still until there is room. */
   go(command: MoveCommand): void;
   stop(unit: number): void;
-  /** Keeps a unit looking at a point, until it is sent somewhere. */
+  /** Keeps a unit looking at a point, until it is sent somewhere. Send it first to let it look there while it walks. */
   face(command: MoveCommand): void;
+  /**
+   * How much free space a unit likes to have. It stops before it comes closer to others, and steps aside when others do.
+   * Units that were just placed want none.
+   */
+  keepSpace(command: SpaceCommand): void;
   /** Lets others walk through it from now on, for units that lie on the ground. */
   makeRoom(unit: number): void;
   /** Advances time by dt seconds. */

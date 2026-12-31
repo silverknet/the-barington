@@ -169,6 +169,71 @@ test('refuses orders for a unit that is not alive', () => {
   assert.throws(() => crowd.go({ unit: 0, x: 1, z: 1 }), /unit 0 /);
 });
 
+/** How far each unit walks and how much it turns, on average per second. */
+function unrest(crowd: Crowd, count: number, seconds: number) {
+  let walked = 0, turned = 0;
+  for (let time = 0; time < seconds; time += DT) {
+    const before = Array.from({ length: count }, (_, unit) => ({ ...at(crowd, unit), fx: crowd.view.facingX[unit] ?? NaN, fz: crowd.view.facingZ[unit] ?? NaN }));
+    crowd.step(DT);
+    before.forEach(({ x, z, fx, fz }, unit) => {
+      walked += Math.hypot(at(crowd, unit).x - x, at(crowd, unit).z - z);
+      turned += Math.acos(Math.min(1, fx * (crowd.view.facingX[unit] ?? NaN) + fz * (crowd.view.facingZ[unit] ?? NaN)));
+    });
+  }
+  return { walked: walked / count / seconds, turned: (turned / count / seconds) * (180 / Math.PI) };
+}
+
+test('a crowd that cannot get any further stands still, and does not shove those in front', () => {
+  const ring = 12, count = 100;
+  const crowd = crowdOf(count);
+  for (let unit = 0; unit < count; unit++) {
+    const angle = (unit / ring) * 2 * Math.PI, guard = unit < ring, k = unit - ring;
+    crowd.place({ unit, x: guard ? Math.cos(angle) * 2.1 : (k % 11) * 1.4 - 7, z: guard ? Math.sin(angle) * 2.1 : 5 + Math.floor(k / 11) * 1.4, ...standing });
+    if (guard) continue;
+    crowd.keepSpace({ unit, space: 0.6 });
+    crowd.go({ unit, x: 0, z: 0 });
+  }
+  const guards = Array.from({ length: ring }, (_, unit) => at(crowd, unit));
+  run(crowd, 25);
+  const { walked, turned } = unrest(crowd, count, 3);
+  assert.ok(turned < 5, `turns ${turned.toFixed(1)} degrees per second`);
+  assert.ok(walked < 0.05, `walks ${walked.toFixed(3)} metres per second`);
+  guards.forEach(({ x, z }, unit) => assert.ok(Math.hypot(at(crowd, unit).x - x, at(crowd, unit).z - z) < 0.15, `guard ${unit} was pushed away`));
+});
+
+test('units that want space spread out, and then stand still', () => {
+  const count = 64;
+  const crowd = crowdOf(count);
+  for (let unit = 0; unit < count; unit++) { crowd.place({ unit, x: (unit % 8) * 1.05, z: Math.floor(unit / 8) * 1.05, ...standing }); crowd.keepSpace({ unit, space: 1 }); }
+  run(crowd, 20);
+  let sum = 0;
+  for (let a = 0; a < count; a++) { let nearest = Infinity; for (let b = 0; b < count; b++) if (a !== b) nearest = Math.min(nearest, apart(crowd, a, b)); sum += nearest; }
+  assert.ok(sum / count > 1.4, `the nearest is ${(sum / count).toFixed(2)} metres away`);
+  assert.ok(unrest(crowd, count, 2).walked < 0.05);
+});
+
+test('stops before it comes too close to someone in front', () => {
+  const crowd = crowdOf(2);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.place({ unit: 1, x: 0, z: -8, ...standing });
+  crowd.keepSpace({ unit: 1, space: 1 });
+  crowd.go({ unit: 1, x: 0, z: 0 });
+  run(crowd, 8);
+  assert.ok(apart(crowd, 0, 1) > 1.8 && apart(crowd, 0, 1) < 2.3, `${apart(crowd, 0, 1)} apart`);
+  assert.deepEqual(at(crowd, 0), { x: 0, z: 0 });
+});
+
+test('steps back while it keeps looking at a point', () => {
+  const crowd = crowdOf(1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.go({ unit: 0, x: 0, z: -3 });
+  crowd.face({ unit: 0, x: 0, z: 9 });
+  run(crowd, 1);
+  assert.ok(at(crowd, 0).z < -1);
+  assert.ok((crowd.view.facingZ[0] ?? NaN) > 0.99);
+  assert.ok((crowd.view.ahead[0] ?? NaN) < -1.5, `goes ${crowd.view.ahead[0]} m/s ahead`);
+});
+
 test('a step in a dense fight stays within budget', () => {
   const crowd = crowdOf(budget.units);
   const side = Math.ceil(Math.sqrt(budget.units));
