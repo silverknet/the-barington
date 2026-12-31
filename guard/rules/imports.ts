@@ -1,5 +1,15 @@
 import { dirname, join } from 'node:path/posix';
-import { child, children, nameOf, type Module, type Node, type Project, type Source, type Violation } from '../project.ts';
+import { child, children, nameOf, type Kind, type Module, type Node, type Project, type Source, type Violation } from '../project.ts';
+
+/** What each kind may depend on. Nothing depends on an app. */
+const MAY_USE: Readonly<Record<Kind, readonly Kind[]>> = {
+  system: ['system', 'library', 'data'],
+  library: ['library', 'data'],
+  data: ['data'],
+  app: ['system', 'library', 'data'],
+};
+
+const isTypeOnly = (node: Node) => node.type === 'TSImportType' || node['importKind'] === 'type' || node['exportKind'] === 'type';
 
 /** Every place a file names another file or package. Undefined means the name is computed. */
 function targets(source: Source): { node: Node; target: string | undefined }[] {
@@ -18,24 +28,32 @@ const packageOf = (target: string) => target.split('/').slice(0, target.startsWi
 
 export function imports(project: Project): Violation[] {
   const found: Violation[] = [];
-  const own = new Set(project.modules.map((m) => m.name));
+  const own = new Map(project.modules.map((m) => [m.name, m]));
 
   const check = (module: Module, source: Source, isTest: boolean) => {
     for (const { node, target } of targets(source)) {
       const report = (rule: string, why: string) => found.push({ rule, where: source.at(node), why });
       if (target === undefined) report('boundary', 'import paths must be written out');
       else if (/^(\.|\/|\w+:\/)/.test(target)) {
-        const home = isTest ? module.folder : `${module.folder}/src`;
-        if (!join(dirname(source.path), target).startsWith(home + '/')) report('boundary', `${target} is outside this module, use its contract`);
+        const homes = isTest ? [''] : module.kind === 'data' ? ['/src', '/data'] : ['/src'];
+        const path = join(dirname(source.path), target);
+        if (!homes.some((home) => path.startsWith(`${module.folder}${home}/`))) report('boundary', `${target} is outside this module, use its contract`);
       } else {
         const name = packageOf(target);
         if (own.has(name) && target !== name) report('boundary', `${target} skips the contract, import ${name}`);
         else if (isTest && (target.startsWith('node:') || name === module.name)) continue;
         else if (!module.dependencies.includes(name)) report('undeclared', `${name} is not a dependency in package.json`);
+        else if (module.kind !== 'app' && !isTypeOnly(node) && ['system', 'data'].includes(own.get(name)?.kind ?? ''))
+          report('wiring', `only the app connects modules, import the type of ${name} and take it through deps`);
       }
     }
   };
   for (const module of project.modules) {
+    for (const name of module.dependencies) {
+      const kind = own.get(name)?.kind;
+      if (kind && module.kind && !MAY_USE[module.kind].includes(kind))
+        found.push({ rule: 'wiring', where: `${module.folder}/package.json`, why: `a ${module.kind} module cannot depend on ${name}, which is ${kind}` });
+    }
     for (const source of module.src) check(module, source, false);
     for (const source of module.tests) check(module, source, true);
   }

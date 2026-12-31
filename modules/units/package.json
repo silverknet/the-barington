@@ -2,5 +2,6 @@
   "name": "@barington/units",
   "private": true,
   "type": "module",
+  "kind": "system",
   "exports": { ".": "./src/index.ts" }
 }

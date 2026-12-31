@@ -5,7 +5,9 @@ A new dependency needs a row here with a reason.
 | Choice | Why | Reconsider if |
 |---|---|---|
 | Desktop browser | Fastest loop, shared as a link | A game needs an app store or console |
-| TypeScript and Vite | Typed, fast reload | |
+| TypeScript for all code, with Vite | Typed, fast reload | A module is measured too slow: rewrite its internals in Rust |
+| Python, only inside Blender | The only language Blender's scripting supports | |
+| JSON for facts | The game and Blender read the same files | |
 | three.js | Full control in readable code, no editor-owned state | We keep rebuilding engine features |
 | Own collision and movement | Lighter and fully ours (numbers below) | We need ragdolls, debris, vehicles or stacked objects: add Rapier |
 | Blender 5.3 | Modelling and level editing, scriptable without opening it | |

@@ -5,10 +5,18 @@ paths:
 
 # Modules
 
-Copy the shape of `modules/movement`. `npm run check` enforces it.
+Copy a sample from `guard/clean/modules`. `npm run check` enforces the shape. `contract.ts` holds read-only types, `index.ts` exports, and everything else is internal.
 
-- `contract.ts` holds read-only types. `index.ts` exports the contract and one `createX`. Everything else is internal.
-- `createX(deps)` takes one object. Dependencies are passed in, never looked up.
+- **System** (`movement`): has state. Exports one `createX(deps)`.
+- **Library** (noise, maths): pure functions, no state, no clock.
+- **Data** (enemy types, style): facts in JSON, so the game and Blender share them.
+- **App:** the only one that creates systems and connects them.
+
+What a thing *is* lives together in one data file. What things *do* lives together in one system.
+
+## Systems
+
+- Dependencies are passed in through `deps`, never looked up.
 - Commands go in through methods. State comes out as read-only views.
 - `step(dt)` advances time in seconds. `dispose()` frees resources.
 - Game rules never use the browser or three.js.

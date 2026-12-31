@@ -23,9 +23,18 @@ export interface Source {
   at(node: { readonly start: number }): string;
 }
 
+/**
+ * system: has state. library: pure functions. data: facts in JSON files.
+ * app: the only one that creates systems and connects them.
+ */
+export const KINDS = ['system', 'library', 'data', 'app'] as const;
+export type Kind = (typeof KINDS)[number];
+
 export interface Module {
   readonly folder: string;
   readonly name: string;
+  /** Undefined when package.json names no valid kind. */
+  readonly kind: Kind | undefined;
   readonly dependencies: readonly string[];
   readonly files: readonly string[];
   readonly src: readonly Source[];
@@ -67,6 +76,15 @@ export function flatten(value: unknown, into: Node[] = []): Node[] {
   return into;
 }
 
+/** Identifiers that refer to something, leaving out property names. */
+export function references(source: Source): Node[] {
+  const properties = new Set(source.nodes.flatMap((n) => {
+    const key = n.type === 'MemberExpression' ? child(n, 'property') : child(n, 'key');
+    return key && n['computed'] !== true && n['shorthand'] !== true ? [key.start] : [];
+  }));
+  return source.nodes.filter((n) => n.type === 'Identifier' && !properties.has(n.start));
+}
+
 /** Every file below a folder, as sorted relative paths. */
 export function listFiles(root: string, folder = ''): string[] {
   const found: string[] = [];
@@ -105,6 +123,7 @@ export function readProject(root: string): Project {
     return {
       folder,
       name: typeof pkg['name'] === 'string' ? pkg['name'] : basename(folder),
+      kind: KINDS.find((kind) => kind === pkg['kind']),
       dependencies: Object.keys(pkg['dependencies'] ?? {}),
       files,
       src: read('src/'),
