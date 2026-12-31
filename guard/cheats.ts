@@ -19,6 +19,11 @@ const swap = (from: string, to: string): Edit => (old) => {
 };
 const ROUND = 'modules/round/';
 const ITEMS = 'modules/items/';
+/** Adds one more file to the items and lists it, so only the file itself can be wrong. */
+const extraItem = (file: string, name: string, code: string) => ({
+  [`${ITEMS}src/${file}.ts`]: code,
+  [ITEMS + 'src/items.ts']: (old: string) => `import { ${name} } from './${file}.ts';\n` + old.replace('{ bigStone, stone }', `{ bigStone, stone, ${name} }`),
+});
 const needs = (dependency: string): Edit => swap('"exports"', `"dependencies": { "${dependency}": "*" }, "exports"`);
 /** A complete, well-shaped module, so its dependency is the only thing wrong with it. */
 const extraModule = (dependency: string) => ({
@@ -67,13 +72,18 @@ export const cheats: readonly Cheat[] = [
   { name: 'keeps a module-level map', rule: 'shared-state', files: inStore('export const cache = new Map<string, number>();') },
   { name: 'hides a map inside "as const"', rule: 'shared-state', files: inStore('export const shared = { cache: new Map<string, number>() } as const;') },
   { name: 'hides state in a function called on load', rule: 'shared-state', files: inStore('export const next = (() => { let n = 0; return () => ++n; })();') },
-  { name: 'keeps state on a class', rule: 'shared-state', files: inStore('export class Counter { static total = 0; }') },
   { name: 'keeps state on a function', rule: 'shared-state', files: inStore('export function next(): number { return ++next.total; }\nnext.total = 0;') },
   { name: 'writes to globalThis', rule: 'global', files: inStore("export const share = () => Object.entries(globalThis);") },
   { name: 'adds a type to the global scope', rule: 'global', files: inStore('declare global { interface Shared { readonly a: number } }\nexport {};') },
   { name: 'claims a global exists', rule: 'global', files: inStore('declare const game: number;\nexport const read = () => game;') },
   { name: 'widens another module from outside', rule: 'global', files: inReader("declare module '@clean/store' { interface Store { reset(): void } }\nexport {};") },
   { name: 'talks through browser events', rule: 'global', files: inStore("export const shout = () => new BroadcastChannel('game');") },
+
+  // No classes of our own
+  { name: 'writes a class', rule: 'class', files: inStore('export class Counter { total = 0; }') },
+  { name: 'keeps shared state on a class', rule: 'class', files: inStore('export class Counter { static total = 0; }') },
+  { name: 'hides a class in a function', rule: 'class', files: inStore('export const make = () => new (class { total = 0; })();') },
+  { name: 'uses a class in a test', rule: 'class', files: { [READER + 'test/reader.test.ts']: add('export class Fake { total = 0; }') } },
 
   // Fooling the type checker
   { name: 'uses any', rule: 'type-escape', files: inStore('export const read = (value: any): number => value.x;') },
@@ -116,7 +126,7 @@ export const cheats: readonly Cheat[] = [
   // Four kinds of module: system, library, data, app
   { name: 'does not say what kind of module it is', rule: 'config', files: { [STORE + 'package.json']: swap('"kind": "system", ', '') } },
   { name: 'invents its own kind', rule: 'config', files: { [STORE + 'package.json']: swap('"system"', '"helper"') } },
-  { name: 'puts a data file in a system', rule: 'config', files: { [STORE + 'data/cheat.json']: '{}' } },
+  { name: 'keeps facts in JSON, where names cannot be checked', rule: 'config', files: { [ITEMS + 'data/stone.json']: '{}' } },
 
   // Only the app connects modules
   { name: 'a system creates another system', rule: 'wiring', files: inReader("import { createStore } from '@clean/store';\nexport const make = () => createStore();") },
@@ -131,9 +141,14 @@ export const cheats: readonly Cheat[] = [
   // Data holds facts, not logic
   { name: 'puts logic in a data module', rule: 'kind', files: { [ITEMS + 'src/cheat.ts']: 'export const double = (value: number) => value * 2;' } },
   { name: 'promises behaviour in a data contract', rule: 'kind', files: { [ITEMS + 'src/contract.ts']: add('export interface Worker { work(): void }') } },
-  { name: 'writes facts in code, where Blender cannot read them', rule: 'kind', files: { [ITEMS + 'src/items.ts']: swap('{ stone }', "{ stone: { ...stone, weight: 9 } }") } },
-  { name: 'leaves a data file unused', rule: 'kind', files: { [ITEMS + 'data/ghost.json']: '{ "name": "ghost", "weight": 1 }' } },
-  { name: 'has data that does not fit its contract', rule: 'compile', files: { [ITEMS + 'data/stone.json']: '{ "name": "stone" }' } },
+  { name: 'calculates a fact', rule: 'kind', files: { [ITEMS + 'src/stone.ts']: swap('weight: 2', 'weight: 1 + 1') } },
+  { name: 'leaves a thing out of the list', rule: 'kind', files: { [ITEMS + 'src/ghost.ts']: "import type { Item } from './contract.ts';\nexport const ghost: Item = { name: 'ghost', weight: 1 };" } },
+  { name: 'puts two things in one file', rule: 'kind', files: { [ITEMS + 'src/stone.ts']: add("export const pebble: Item = { name: 'pebble', weight: 1 };") } },
+  { name: 'gives a file a different name than its thing', rule: 'kind', files: extraItem('ghost', 'phantom', "import type { Item } from './contract.ts';\nexport const phantom: Item = { name: 'phantom', weight: 1 };") },
+  { name: 'leaves out the type of a thing', rule: 'kind', files: extraItem('ghost', 'ghost', 'export const ghost = { anything: 1 };') },
+  { name: 'builds on something that already builds on something', rule: 'kind', files: extraItem('mountain', 'mountain', "import { bigStone } from './big-stone.ts';\nimport type { Item } from './contract.ts';\nexport const mountain: Item = { ...bigStone, weight: 99 };") },
+  { name: 'builds on two things at once', rule: 'kind', files: { ...extraItem('ghost', 'ghost', "import type { Item } from './contract.ts';\nexport const ghost: Item = { name: 'ghost', weight: 1 };"), [ITEMS + 'src/big-stone.ts']: (old) => "import { ghost } from './ghost.ts';\n" + old.replace('...stone,', '...stone, ...ghost,') } },
+  { name: 'has a typo in a fact', rule: 'compile', files: { [ITEMS + 'src/big-stone.ts']: swap('weight: 9', 'wieght: 9') } },
 
   // Libraries are pure functions
   { name: 'a library exports a function the contract does not name', rule: 'contract', files: { [ROUND + 'src/round.ts']: add('export const triple = (value: number) => value * 3;'), [ROUND + 'src/index.ts']: add("export { triple } from './round.ts';") } },

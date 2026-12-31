@@ -1,4 +1,5 @@
-import stone from '../data/stone.json' with { type: 'json' };
+import { bigStone } from './big-stone.ts';
 import type { Items } from './contract.ts';
+import { stone } from './stone.ts';
 
-export const items: Items = Object.freeze({ stone });
+export const items: Items = { bigStone, stone };

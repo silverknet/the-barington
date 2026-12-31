@@ -4,5 +4,6 @@ export interface Item {
 }
 
 export interface Items {
+  readonly bigStone: Item;
   readonly stone: Item;
 }

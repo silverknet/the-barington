@@ -7,7 +7,7 @@
    - **Cut along the data:** modules that need each other for every unit are one module.
    - **Too slow? Move the boundary, never break it.** Only with a measurement to prove it.
 2. **Optimization and framerate are always a priority.** Every performance budget is a test.
-3. **Red, green.** Define what we want to build, write the tests, then build until they pass.
+3. **Red, green.** Define what we want to build, write the tests, then build until they pass. Every module can be tested alone.
 4. **No duplicated knowledge.** One source for each fact.
 5. **Never weaken a check to pass it.** Tests, contracts, budgets and checks change only with Martin's approval.
 
