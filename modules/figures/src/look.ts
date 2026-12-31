@@ -9,6 +9,9 @@ import type { Palette } from '@barington/style';
 const PATTERN_SIZE = 128;
 /** Numbers per bone in the table of poses, and pixels when four numbers share one. */
 const PIXELS_PER_BONE = 3;
+/** How much the smallest and the biggest unit differ, and the darkest and the lightest. */
+const SIZE_VARIES = 0.12;
+const SHADE_VARIES = 0.3;
 
 interface Look {
   readonly material: MeshPhongNodeMaterial;
@@ -49,17 +52,19 @@ export function createLook(rig: Rig, materials: Materials, palette: Palette): Lo
   const teams = uniformArray<'color'>(palette.teams.map((team) => new Color(team)), 'color');
   const sky = uniform(new Color(palette.sky)), highSky = uniform(new Color(palette.sky).multiply(new Color(palette.sky)).multiplyScalar(0.5)), ground = uniform(new Color(palette.ground)), sun = uniform(new Color(palette.sun));
 
-  const place = attribute<'vec4'>('place', 'vec4'), pose = attribute<'vec4'>('pose', 'vec4'), facts = attribute<'vec3'>('facts', 'vec3');
+  const place = attribute<'vec4'>('place', 'vec4'), pose = attribute<'vec4'>('pose', 'vec4'), facts = attribute<'vec3'>('facts', 'vec3'), own = attribute<'float'>('own', 'float');
 
   // Each point follows one bone, which is a mix of two rows in the table.
   const first = int(facts.x).mul(PIXELS_PER_BONE);
   const line = (index: number) => mix(textureLoad(table, ivec2(first.add(index), int(pose.x))), textureLoad(table, ivec2(first.add(index), int(pose.y))), pose.z);
   const point = vec4(positionGeometry, 1);
-  const bent = vec3(dot(line(0), point), dot(line(1), point), dot(line(2), point));
+  const bent = vec3(dot(line(0), point), dot(line(1), point), dot(line(2), point)).mul(own.mul(SIZE_VARIES).add(1 - SIZE_VARIES / 2));
   const turned = vec3(bent.x.mul(place.w).add(bent.z.mul(place.z)), bent.y, bent.z.mul(place.w).sub(bent.x.mul(place.z)));
 
   const paint = colours.element(int(facts.y)), surface = surfaces.element(int(facts.y));
-  const colour = varying(vec4(mix(paint.rgb, paint.rgb.mul(teams.element(int(pose.w))), surface.w), paint.a));
+  // Shade has nothing to do with size, so big knights are not always the dark ones.
+  const shade = own.mul(7.31).fract().mul(SHADE_VARIES).add(1 - SHADE_VARIES / 2);
+  const colour = varying(vec4(mix(paint.rgb, paint.rgb.mul(teams.element(int(pose.w))), surface.w).mul(shade), paint.a));
   const grain = varying(vec4(surface.xyz, facts.z));
   const onBody = varying(positionGeometry);
 

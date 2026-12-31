@@ -1,3 +1,4 @@
+import { chance } from '@barington/chance';
 import type { DrawPattern, PatternRequest } from './contract.ts';
 
 /** The height of the surface at u, v. Both run from 0 to 1 across the tile. */
@@ -6,22 +7,14 @@ type Surface = (u: number, v: number) => number;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** A number from 0 to 1 that looks random but is always the same for the same corner. */
-function hash(x: number, y: number, seed: number): number {
-  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
 /** Soft hills, with a set number across and down. They wrap around, so the tile has no seam. */
 function hills(u: number, v: number, across: number, down: number, seed: number): number {
   const x = u * across, y = v * down;
   const left = Math.floor(x), top = Math.floor(y);
   const right = (left + 1) % across, bottom = (top + 1) % down;
   const sx = smooth(x - left), sy = smooth(y - top);
-  const upper = hash(left % across, top % down, seed) * (1 - sx) + hash(right, top % down, seed) * sx;
-  const lower = hash(left % across, bottom, seed) * (1 - sx) + hash(right, bottom, seed) * sx;
+  const upper = chance(left % across, top % down, seed) * (1 - sx) + chance(right, top % down, seed) * sx;
+  const lower = chance(left % across, bottom, seed) * (1 - sx) + chance(right, bottom, seed) * sx;
   return upper * (1 - sy) + lower * sy;
 }
 
@@ -68,7 +61,7 @@ const hide: Surface = (u, v) => {
   let first = 9, second = 9;
   for (let row = Math.floor(y) - 1; row <= Math.floor(y) + 1; row++) for (let column = Math.floor(x) - 1; column <= Math.floor(x) + 1; column++) {
     const cx = (column + count) % count, cy = (row + count) % count;
-    const far = Math.hypot(column + hash(cx, cy, 11) - x, row + hash(cx, cy, 12) - y);
+    const far = Math.hypot(column + chance(cx, cy, 11) - x, row + chance(cx, cy, 12) - y);
     if (far < first) { second = first; first = far; } else if (far < second) second = far;
   }
   return clamp(Math.min(1, (second - first) * 2.6) * 0.75 + layers(u, v, 4, 3, 13) * 0.3);

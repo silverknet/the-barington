@@ -1,3 +1,4 @@
+import { chance } from '@barington/chance';
 import type { Actions } from '@barington/combat';
 import type { Animator, AnimatorDeps } from './contract.ts';
 
@@ -10,6 +11,9 @@ const FADE = 0.15;
 /** Metres per second. The gap keeps a unit that is pushed around from switching back and forth. */
 const STARTS_WALKING = 0.4;
 const STOPS_WALKING = 0.18;
+/** One number per use of chance. */
+const PLACE = 21;
+const TEMPO = 22;
 
 export function createAnimator({ units, places, actions, movements, walkSpeed }: AnimatorDeps): Animator {
   const { alive } = units;
@@ -24,18 +28,20 @@ export function createAnimator({ units, places, actions, movements, walkSpeed }:
   const shows = new Uint8Array(capacity), known = new Uint8Array(capacity), seen = new Uint16Array(capacity);
   /** The action has been shown to its end. */
   const over = new Uint8Array(capacity);
+  /** Everybody breathes at a pace of their own. */
+  const tempo = Float32Array.from(alive, (_, unit) => 0.8 + chance(unit, 0, TEMPO) * 0.4);
   /** The place in the movement, in rows, and the seconds left of flowing into it. */
   const place = new Float32Array(capacity), fade = new Float32Array(capacity);
 
   /** Repeating movements begin somewhere different for every unit, so a crowd never moves as one. */
-  const firstPlace = (unit: number, movement: number) => (repeats[movement] === 1 ? ((unit * 0.61803) % 1) * rows[movement] : 0);
+  const firstPlace = (unit: number, movement: number) => (repeats[movement] === 1 ? chance(unit, movement, PLACE) * rows[movement] : 0);
 
   return {
     poses: { from, to, mix },
 
     step(dt) {
       const { end } = units;
-      const { speed } = places;
+      const { speed, ahead } = places;
       const { action, begun } = actions;
       for (let i = 0; i < end; i++) {
         if (alive[i] !== 1) { known[i] = 0; continue; }
@@ -55,7 +61,9 @@ export function createAnimator({ units, places, actions, movements, walkSpeed }:
         seen[i] = begun[i];
 
         const count = rows[wanted], first = start[wanted];
-        let at = place[i] + perSecond[wanted] * dt * (wanted === WALK ? pace / walkSpeed : 1);
+        // The feet go backwards when the unit does.
+        let at = place[i] + perSecond[wanted] * dt * (wanted === WALK ? (ahead[i] < -0.3 * pace ? -pace : pace) / walkSpeed : repeats[wanted] === 1 ? tempo[i] : 1);
+        if (at < 0) at += count;
         if (at >= count) at = repeats[wanted] === 1 ? at % count : count - 1;
         else if (repeats[wanted] === 0 && at > count - 1) at = count - 1;
         place[i] = at;

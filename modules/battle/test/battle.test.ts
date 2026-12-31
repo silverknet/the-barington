@@ -59,7 +59,8 @@ test('every knight is in the picture and has a shadow, and moves', () => {
   run(1);
   const after = figures().lists.filter((list) => list.length > 0);
   assert.ok(before.length > 1 && before.length === after.length);
-  before.forEach((list, i) => assert.notDeepEqual(list, after[i]));
+  // Places and poses change. The third list of each version, what a knight looks like, never does.
+  assert.equal(before.filter((list, i) => list.join() !== after[i]?.join()).length, (before.length * 2) / 3);
 });
 
 test('a fallen knight still lies there, but no longer counts', () => {

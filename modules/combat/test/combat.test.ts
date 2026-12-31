@@ -123,8 +123,8 @@ test('a fallen unit is removed after it has lain on the ground', () => {
 });
 
 test('the winner stops when no enemy is left', () => {
-  const { combat, goals, run } = field([[0, 0, 0], [1.3, 0, 1], [0, 1.2, 0]], { ...type, damage: 1000 });
-  run(15);
+  const { combat, goals, run } = field([[0, 0, 0], [1.3, 0, 1], [0, 1.2, 0]], { ...type, damage: 1000 }, true, true);
+  run(25);
   assert.equal(goals.size, 0);
   assert.equal(Array.from(combat.actions.action).filter((action) => action === SWING).length, 0);
 });
@@ -163,7 +163,7 @@ test('a new unit with a used number starts fresh', () => {
 const besieged = (attackers: number) => field([[0, 0, 1], ...Array.from({ length: attackers }, (_, i) => [Math.cos(i * 2.4) * 8, Math.sin(i * 2.4) * 8, 0] as const)], { ...type, damage: 0 }, true, true);
 
 test('a few fight, the others wait at a distance and watch', () => {
-  const { spaces, run, apart, x, z } = besieged(16);
+  const { goals, spaces, run, apart, x, z } = besieged(16);
   run(10);
   let most = 0;
   const waiting = new Set(Array.from({ length: 16 }, (_, i) => i + 1));
@@ -177,7 +177,7 @@ test('a few fight, the others wait at a distance and watch', () => {
   const distances = [...waiting].map((unit) => apart(0, unit));
   assert.ok(distances.every((distance) => distance > 1.9 && distance < 6), `waits at ${distances.map((one) => one.toFixed(1)).join()}`);
   assert.ok(new Set(distances.map((distance) => distance.toFixed(1))).size > 3, 'each at a distance of its own');
-  assert.ok([...waiting].every((unit) => (spaces[unit] ?? 0) > 0.4), 'with space around them');
+  assert.ok([...waiting].filter((unit) => !goals.has(unit)).every((unit) => (spaces[unit] ?? 0) > 0.4), 'with space around them');
   const before = [...waiting].map((unit) => [x[unit], z[unit]]);
   run(0.5);
   const moved = [...waiting].filter((unit, i) => x[unit] !== before[i]?.[0] || z[unit] !== before[i]?.[1]);

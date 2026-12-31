@@ -76,11 +76,23 @@ test('counts again in every frame', () => {
   assert.equal(sent(figures.shadows).length, 3);
 });
 
-test('hands place, direction, pose and team to the graphics card', () => {
+test('hands place, direction, pose, team and an own look to the graphics card', () => {
   const { figures, x, facingX, facingZ, from, to, mix, teams, look } = setUp([4]);
   [x[0], facingX[0], facingZ[0], from[0], to[0], mix[0], teams[0]] = [0.5, -1, 0, 3, 4, 0.25, 1];
   look();
-  for (const object of [figures.object, figures.shadows]) assert.deepEqual(sent(object), [[0.5, -4, -1, 0, 3, 4, 0.25, 1]]);
+  const [unit = []] = sent(figures.object);
+  assert.deepEqual(unit.slice(0, 8), [0.5, -4, -1, 0, 3, 4, 0.25, 1]);
+  assert.deepEqual(sent(figures.shadows), [unit]);
+});
+
+test('every unit looks a bit different, and keeps its look', () => {
+  const { figures, look } = setUp([4, 5, 6, 7]);
+  look();
+  const looks = sent(figures.object).map((unit) => unit[8]);
+  assert.equal(new Set(looks).size, 4);
+  assert.ok(looks.every((own) => own !== undefined && own >= 0 && own <= 1));
+  look();
+  assert.deepEqual(sent(figures.object).map((unit) => unit[8]), looks);
 });
 
 test('sends the new numbers in every frame', () => {
@@ -89,7 +101,7 @@ test('sends the new numbers in every frame', () => {
   look();
   const before = versions();
   look();
-  assert.equal(versions().filter((version, i) => version > (before[i] ?? NaN)).length, 2);
+  assert.equal(versions().filter((version, i) => version > (before[i] ?? NaN)).length, 3);
 });
 
 test('draws between the last two steps', () => {

@@ -5,7 +5,7 @@ import type { Shape } from '@barington/rig';
 export interface Batch {
   readonly geometry: InstancedBufferGeometry;
   clear(): void;
-  add(x: number, z: number, facingX: number, facingZ: number, from: number, to: number, mix: number, team: number): void;
+  add(x: number, z: number, facingX: number, facingZ: number, from: number, to: number, mix: number, team: number, own: number): void;
   /** Hands everything that was added to the graphics card. Returns how many units that is. */
   send(): number;
 }
@@ -22,19 +22,22 @@ export function createBatch(shape: Shape, capacity: number): Batch {
   }
   const place = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
   const pose = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
+  const own = new InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(DynamicDrawUsage);
   geometry.setAttribute('position', new BufferAttribute(Float32Array.from(shape.points), 3));
   geometry.setAttribute('facts', new BufferAttribute(facts, 3));
   geometry.setAttribute('place', place);
   geometry.setAttribute('pose', pose);
+  geometry.setAttribute('own', own);
   geometry.setIndex(new BufferAttribute(Uint16Array.from(shape.triangles), 1));
-  const places = place.array, poses = pose.array;
+  const places = place.array, poses = pose.array, owns = own.array;
   let used = 0;
 
   return {
     geometry,
     clear() { used = 0; },
 
-    add(x, z, facingX, facingZ, from, to, mix, team) {
+    add(x, z, facingX, facingZ, from, to, mix, team, character) {
+      owns[used] = character;
       const at = used++ * 4;
       places[at] = x;
       places[at + 1] = z;
@@ -48,9 +51,9 @@ export function createBatch(shape: Shape, capacity: number): Batch {
 
     send() {
       geometry.instanceCount = used;
-      for (const attribute of [place, pose]) {
+      for (const attribute of [place, pose, own]) {
         attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0, used * 4);
+        attribute.addUpdateRange(0, used * attribute.itemSize);
         attribute.needsUpdate = used > 0;
       }
       return used;

@@ -1,4 +1,5 @@
 import { Group, Mesh } from 'three';
+import { chance } from '@barington/chance';
 import type { Figures, FiguresDeps } from './contract.ts';
 import { createBatch, type Batch } from './batch.ts';
 import { createLook } from './look.ts';
@@ -11,6 +12,8 @@ const SHADOW_REACH = 6;
 /** Figures that look taller than this many pixels get the finer version. */
 const NEAR_FROM = 190;
 const MIDDLE_FROM = 46;
+/** One number per use of chance. */
+const LOOKS = 31;
 
 export function createFigures({ units, places, poses, teams, palette, rig, materials }: FiguresDeps): Figures {
   const { alive } = units;
@@ -33,6 +36,8 @@ export function createFigures({ units, places, poses, teams, palette, rig, mater
   const olderX = new Float64Array(capacity), olderZ = new Float64Array(capacity), newerX = new Float64Array(capacity), newerZ = new Float64Array(capacity);
   const olderFacingX = new Float32Array(capacity), olderFacingZ = new Float32Array(capacity), newerFacingX = new Float32Array(capacity), newerFacingZ = new Float32Array(capacity);
   const known = new Uint8Array(capacity);
+  /** Decides the size and shade of a unit, from 0 to 1. */
+  const own = Float32Array.from(alive, (_, unit) => chance(unit, 0, LOOKS));
   const shown = { near: 0, middle: 0, far: 0 };
 
   return {
@@ -81,11 +86,11 @@ export function createFigures({ units, places, poses, teams, palette, rig, mater
         if (beside > SHADOW_REACH) continue;
         const fx = olderFacingX[i] + (newerFacingX[i] - olderFacingX[i]) * between, fz = olderFacingZ[i] + (newerFacingZ[i] - olderFacingZ[i]) * between;
         const length = Math.sqrt(fx * fx + fz * fz) + 1e-9;
-        shade.add(px, pz, fx / length, fz / length, from[i], to[i], mix[i], teams[i]);
+        shade.add(px, pz, fx / length, fz / length, from[i], to[i], mix[i], teams[i], own[i]);
         if (beside > REACH) continue;
         const tall = pixels / Math.max(depth, 0.1);
         const batch = tall > NEAR_FROM ? near : tall > MIDDLE_FROM ? middle : far;
-        batch.add(px, pz, fx / length, fz / length, from[i], to[i], mix[i], teams[i]);
+        batch.add(px, pz, fx / length, fz / length, from[i], to[i], mix[i], teams[i], own[i]);
       }
       shown.near = near.send();
       shown.middle = middle.send();

@@ -10,7 +10,7 @@ import { palettes } from '@barington/style';
 import { unitTypes } from '@barington/unit-types';
 import { createUnits } from '@barington/units';
 import type { Battle, BattleDeps } from './contract.ts';
-import { armyReach, placeOf } from './armies.ts';
+import { armyReach, paceOf, placeOf } from './armies.ts';
 
 /** Seconds per simulation step. Drawing happens in between, so movement stays smooth. */
 const STEP = 1 / 30;
@@ -42,7 +42,7 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
 
   for (let i = 0; i < unitCount; i++) {
     const unit = units.spawn(), team = i % 2;
-    crowd.place({ unit, ...placeOf(i >> 1, team, unitCount), speed: knight.speed, radius: knight.radius });
+    crowd.place({ unit, ...placeOf(i >> 1, team, unitCount), speed: knight.speed * paceOf(unit), radius: knight.radius });
     combat.enlist({ unit, team, type: knight });
   }
 

@@ -6,13 +6,13 @@ const PAIRS_PER_UNIT = 24;
 
 interface Neighbours {
   /** Lists every pair of units closer than `sight`, once. Returns how many there are. */
-  find(x: Float64Array, z: Float64Array, alive: ArrayLike<number>, solid: Uint8Array, end: number): number;
+  find(x: Float64Array, z: Float64Array, alive: ArrayLike<number>, solid: Uint8Array, end: number, sight: number): number;
   readonly first: Int32Array;
   readonly second: Int32Array;
 }
 
 /** Sorts units into a grid, so each one only looks at the cells around it. */
-export function createNeighbours(capacity: number, sight: number): Neighbours {
+export function createNeighbours(capacity: number): Neighbours {
   const cell = new Int32Array(capacity).fill(-1);
   /** Cell c holds the units in `sorted` from begin[c + 1] up to begin[c + 2]. */
   const begin = new Int32Array(SIDE * SIDE + 2);
@@ -25,7 +25,7 @@ export function createNeighbours(capacity: number, sight: number): Neighbours {
     first,
     second,
 
-    find(x, z, alive, solid, end) {
+    find(x, z, alive, solid, end, sight) {
       begin.fill(0);
       for (let i = 0; i < end; i++) {
         const here = alive[i] === 1 && solid[i] === 1 ? (Math.floor(x[i] / sight) & MASK) + (Math.floor(z[i] / sight) & MASK) * SIDE : -1;
