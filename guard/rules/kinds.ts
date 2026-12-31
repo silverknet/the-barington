@@ -38,6 +38,15 @@ function checkData(module: Module): Violation[] {
   for (const node of contract?.nodes ?? [])
     if (contract && /^TS(MethodSignature|FunctionType)$/.test(node.type)) found.push({ rule: 'kind', where: contract.at(node), why: 'data has no behaviour' });
 
+  const entries = children(child(list && onlyExport(list), 'init'), 'properties');
+  if (list && (!entries.length || entries.some((entry) => entry['shorthand'] !== true)))
+    found.push({ rule: 'kind', where: list.path, why: 'the list only names things: { knight, soldier }' });
+
+  for (const source of module.src)
+    for (const node of source.nodes)
+      if (node.type === 'ImportSpecifier' && nameOf(child(node, 'imported')) !== nameOf(child(node, 'local')))
+        found.push({ rule: 'kind', where: source.at(node), why: 'keep the name of a thing the same everywhere' });
+
   for (const thing of things) {
     const report = (why: string) => found.push({ rule: 'kind', where: thing.path, why });
     const constant = onlyExport(thing);

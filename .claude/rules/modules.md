@@ -9,10 +9,12 @@ Copy a sample from `guard/clean/modules`. `npm run check` enforces the shape. `c
 
 - **System** (`movement`): has state. Exports one `createX(deps)`.
 - **Library** (noise, maths): pure functions, no state, no clock.
-- **Data** (enemy types, style): facts in JSON, so the game and Blender share them.
+- **Data** (unit types, style): facts only, one file per thing, and one file that lists them. A thing may build on one other: `{ ...soldier, health: 120 }`.
 - **App:** the only one that creates systems and connects them.
 
-What a thing *is* lives together in one data file. What things *do* lives together in one system.
+What a thing *is* lives together in one data file. What things *do* lives together in one system. Logic only one unit has is a named ability in its own file.
+
+No classes of our own. Use a create function.
 
 ## Systems
 

@@ -9,6 +9,10 @@ Built: the module checks in `guard/` and two modules, `units` and `movement`. No
 - A separate reviewer agent for what tools miss: bloated contracts, vague modules, copied logic.
 - In development, detect a module changing another module's data while the game runs.
 
+## When the first unit types exist
+
+- `npm run show knight`: every final fact about a unit, where it comes from, and its ability files.
+
 ## Milestone 1: prove the whole flow
 
 One style file, three textures, and a house, a tree and a unit, shown in a scene with 2,000 moving units.
