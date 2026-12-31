@@ -25,6 +25,20 @@ function checkContract(source: Source, report: (node: Node, why: string) => void
   }
 }
 
+const PLAIN = new Set(['TSNumberKeyword', 'TSStringKeyword', 'TSBooleanKeyword']);
+
+/** Modules that run every step hand out whole arrays of plain values, never a list of objects. */
+function checkSpeed(source: Source, report: (node: Node, why: string) => void): void {
+  for (const member of source.nodes) {
+    const out = child(member, member.type === 'TSMethodSignature' ? 'returnType' : member.type === 'TSPropertySignature' ? 'typeAnnotation' : '');
+    for (const node of flatten(out)) {
+      const list = /^(ReadonlyArray|ArrayLike|Iterable)$/.test(nameOf(child(node, 'typeName')) ?? '');
+      const item = node.type === 'TSArrayType' ? child(node, 'elementType') : list ? children(child(node, 'typeArguments'), 'params')[0] : undefined;
+      if (item && !PLAIN.has(item.type)) report(node, 'one object per item is slow, hand out one array per value');
+    }
+  }
+}
+
 /** index.ts is always the same two lines: the contract, and one create function. */
 function checkIndex(module: Module, source: Source, report: (node: Node | undefined, why: string) => void): void {
   const [types, factory, ...extra] = source.body;
@@ -51,7 +65,10 @@ export function contract(project: Project): Violation[] {
       const source = module.src.find((s) => s.path === `${module.folder}/src/${file}`);
       if (!source) { found.push({ rule: 'contract', where: module.folder, why: `src/${file} is missing` }); continue; }
       const report = (node: Node | undefined, why: string) => { found.push({ rule: 'contract', where: node ? source.at(node) : source.path, why }); };
-      if (file === 'contract.ts') checkContract(source, report);
+      if (file === 'contract.ts') {
+        checkContract(source, report);
+        if (hasStep(module)) checkSpeed(source, (node, why) => { found.push({ rule: 'slow-contract', where: source.at(node), why }); });
+      }
       else checkIndex(module, source, report);
     }
   }

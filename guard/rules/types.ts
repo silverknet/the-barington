@@ -15,6 +15,7 @@ function escape(node: Node): string | undefined {
     case 'TSTypeReference': return nameOf(child(node, 'typeName')) === 'Record' ? 'Record can write to read-only data, use Map or an interface' : undefined;
     case 'MemberExpression': {
       const owner = nameOf(child(node, 'object'));
+      if (nameOf(child(node, 'property')) === 'prototype') return 'borrowed methods can write to read-only data';
       const name = `${owner}.${nameOf(child(node, 'property'))}`;
       return owner === 'Reflect' || WRITERS.has(name) ? `${name} can write to read-only data` : undefined;
     }
@@ -25,8 +26,13 @@ function escape(node: Node): string | undefined {
 export function types(project: Project): Violation[] {
   const found: Violation[] = [];
   for (const source of project.modules.flatMap((m) => [...m.src, ...m.tests])) {
+    const unknowns = new Set(source.nodes
+      .filter((n) => n.type === 'VariableDeclarator' && child(child(child(n, 'id'), 'typeAnnotation'), 'typeAnnotation')?.type === 'TSUnknownKeyword')
+      .map((n) => child(n, 'init')?.start));
     for (const node of source.nodes) {
-      const why = escape(node);
+      const callee = node.type === 'CallExpression' ? child(node, 'callee') : undefined;
+      const parses = nameOf(child(callee, 'object')) === 'JSON' && nameOf(child(callee, 'property')) === 'parse';
+      const why = parses && !unknowns.has(node.start) ? 'JSON.parse returns any, store it as unknown and check it' : escape(node);
       if (why) found.push({ rule: 'type-escape', where: source.at(node), why });
     }
     for (const comment of source.comments)
