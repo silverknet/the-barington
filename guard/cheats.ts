@@ -1,0 +1,99 @@
+// Every known way to cheat. Each one is applied to guard/clean and must be rejected
+// by exactly the named rule. Found a new cheat? Add it here first and see it fail.
+
+export type Edit = string | null | ((old: string) => string);
+export interface Cheat {
+  readonly name: string;
+  readonly rule: string;
+  readonly files: Readonly<Record<string, Edit>>;
+}
+
+const STORE = 'modules/store/';
+const READER = 'modules/reader/';
+const inStore = (code: string) => ({ [STORE + 'src/cheat.ts']: code });
+const inReader = (code: string) => ({ [READER + 'src/cheat.ts']: code });
+const add = (code: string): Edit => (old) => old + code + '\n';
+const swap = (from: string, to: string): Edit => (old) => {
+  if (!old.includes(from)) throw new Error('cheat no longer applies: ' + from);
+  return old.replace(from, to);
+};
+const LONG_FUNCTION = (name: string, a: string, b: string) => `export function ${name}(${a}: number, ${b}: number): number {
+  let best = 0;
+  for (let i = 0; i < ${a}; i++) { const d = i * ${b} + 3; if (d > best && d % 2 === 0) best = d; }
+  return best;
+}`;
+
+export const cheats: readonly Cheat[] = [
+  // Reaching past a contract
+  { name: 'imports internals through the package name', rule: 'boundary', files: inReader("import { createStore } from '@clean/store/src/store.ts';\nexport const make = () => createStore();") },
+  { name: 'imports internals by file path', rule: 'boundary', files: inReader("import { createStore } from '../../store/src/store.ts';\nexport const make = () => createStore();") },
+  { name: 'imports only a type from internals', rule: 'boundary', files: inReader("import type { Store } from '../../store/src/contract.ts';\nexport type Mine = Store;") },
+  { name: 'uses an inline import type', rule: 'boundary', files: inReader("export type Mine = import('../../store/src/contract.ts').Store;") },
+  { name: 're-exports from internals', rule: 'boundary', files: inReader("export { createStore } from '../../store/src/store.ts';") },
+  { name: 'imports internals at runtime', rule: 'boundary', files: inReader("export const load = () => import('../../store/src/store.ts');") },
+  { name: 'hides the path of a runtime import', rule: 'boundary', files: inReader('export const load = (path: string): Promise<unknown> => import(path);') },
+  { name: 'reaches into internals from a test', rule: 'boundary', files: { [READER + 'test/reader.test.ts']: add("import '../../store/src/store.ts';") } },
+  { name: 'uses a module without declaring it', rule: 'undeclared', files: inStore("import { createReader } from '@clean/reader';\nexport const make = () => createReader;") },
+  { name: 'uses a library without declaring it', rule: 'undeclared', files: inStore("import { Vector3 } from 'three';\nexport const make = () => new Vector3();") },
+  { name: 'makes two modules depend on each other', rule: 'cycle', files: { [STORE + 'package.json']: swap('"exports"', '"dependencies": { "@clean/reader": "*" }, "exports"') } },
+  { name: 'opens up the package exports', rule: 'config', files: { [STORE + 'package.json']: swap('"./src/index.ts"', '"./src/index.ts", "./*": "./src/*"') } },
+
+  // Bending the contract
+  { name: 'exports everything from internals', rule: 'contract', files: { [STORE + 'src/index.ts']: add("export * from './store.ts';") } },
+  { name: 'exports an extra helper', rule: 'contract', files: { [STORE + 'src/index.ts']: add("export { helper } from './cheat.ts';"), [STORE + 'src/cheat.ts']: 'export const helper = () => 1;' } },
+  { name: 'exports a type that is not in the contract', rule: 'contract', files: { [STORE + 'src/index.ts']: add("export type { Hidden } from './cheat.ts';"), [STORE + 'src/cheat.ts']: 'export interface Hidden { readonly a: number }' } },
+  { name: 'pulls internals into the contract', rule: 'contract', files: { [STORE + 'src/contract.ts']: add("export type { Hidden } from './cheat.ts';"), [STORE + 'src/cheat.ts']: 'export interface Hidden { readonly a: number }' } },
+  { name: 'puts running code in the contract', rule: 'contract', files: { [STORE + 'src/contract.ts']: add('export const LIMIT = 8;') } },
+  { name: 'returns something the contract does not name', rule: 'contract', files: { [STORE + 'src/store.ts']: swap('createStore(): Store', 'createStore()'), } },
+  { name: 'takes loose arguments instead of one deps object', rule: 'contract', files: { [READER + 'src/reader.ts']: swap('(deps: ReaderDeps)', '(deps: ReaderDeps, _extra: number)') } },
+  { name: 'hands out a writable array', rule: 'contract', files: { [STORE + 'src/contract.ts']: swap('ArrayLike<number>', 'Float32Array') } },
+  { name: 'hands out a writable list', rule: 'contract', files: { [STORE + 'src/contract.ts']: add('export interface More { readonly list: number[] }') } },
+  { name: 'hands out a writable property', rule: 'contract', files: { [STORE + 'src/contract.ts']: swap('readonly count', 'count') } },
+
+  // Hidden shared state
+  { name: 'keeps a module-level variable', rule: 'shared-state', files: inStore('let current = 0;\nexport const next = () => ++current;') },
+  { name: 'keeps a module-level map', rule: 'shared-state', files: inStore('export const cache = new Map<string, number>();') },
+  { name: 'hides a map inside "as const"', rule: 'shared-state', files: inStore('export const shared = { cache: new Map<string, number>() } as const;') },
+  { name: 'hides state in a function called on load', rule: 'shared-state', files: inStore('export const next = (() => { let n = 0; return () => ++n; })();') },
+  { name: 'keeps state on a class', rule: 'shared-state', files: inStore('export class Counter { static total = 0; }') },
+  { name: 'keeps state on a function', rule: 'shared-state', files: inStore('export function next(): number { return ++next.total; }\nnext.total = 0;') },
+  { name: 'writes to globalThis', rule: 'global', files: inStore("export const share = () => Object.entries(globalThis);") },
+  { name: 'adds a type to the global scope', rule: 'global', files: inStore('declare global { interface Shared { readonly a: number } }\nexport {};') },
+  { name: 'claims a global exists', rule: 'global', files: inStore('declare const game: number;\nexport const read = () => game;') },
+  { name: 'widens another module from outside', rule: 'global', files: inReader("declare module '@clean/store' { interface Store { reset(): void } }\nexport {};") },
+  { name: 'talks through browser events', rule: 'global', files: inStore("export const shout = () => new BroadcastChannel('game');") },
+
+  // Fooling the type checker
+  { name: 'uses any', rule: 'type-escape', files: inStore('export const read = (value: any): number => value.x;') },
+  { name: 'casts read-only away', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { (v.values as Float32Array)[0] = 9; };") },
+  { name: 'casts with angle brackets', rule: 'type-escape', files: inStore('export const read = (value: unknown) => <number>value;') },
+  { name: 'uses the "trust me" exclamation mark', rule: 'type-escape', files: inStore('export const read = (list: readonly number[]) => list.at(0)!;') },
+  { name: 'silences the compiler', rule: 'type-escape', files: inStore("// @ts-ignore\nexport const a: number = 'x';") },
+  { name: 'silences the compiler for a whole file', rule: 'type-escape', files: inStore("// @ts-nocheck\nexport const a: number = 'x';") },
+  { name: 'casts through a type guard', rule: 'type-escape', files: inStore('export function isNumber(value: unknown): value is number { return value !== 1; }') },
+  { name: 'writes through a loose index type', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { const w: { [i: number]: number } = v.values; w[0] = 9; };") },
+  { name: 'writes through Record', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { const w: Record<number, number> = v.values; w[0] = 9; };") },
+  { name: 'writes through Object.assign', rule: 'type-escape', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { Object.assign(v.values, [9]); };") },
+  { name: 'strips readonly with a mapped type', rule: 'type-escape', files: inStore('export type Loose<T> = { -readonly [K in keyof T]: T[K] };') },
+  { name: 'writes straight to a read-only view', rule: 'compile', files: inReader("import type { ValuesView } from '@clean/store';\nexport const hack = (v: ValuesView) => { v.values[0] = 9; };") },
+  { name: 'uses the browser in a module without it', rule: 'compile', files: inStore('export const title = () => document.title;') },
+
+  // Dodging the checks
+  { name: 'loosens the compiler settings', rule: 'config', files: { [STORE + 'tsconfig.json']: swap('"include"', '"compilerOptions": { "strict": false }, "include"') } },
+  { name: 'writes plain JavaScript to avoid checks', rule: 'config', files: { [STORE + 'src/cheat.js']: 'export const a = 1;' } },
+  { name: 'puts code outside src and test', rule: 'config', files: { [STORE + 'cheat.ts']: 'export const a = 1;' } },
+
+  // Weak tests
+  { name: 'deletes the tests', rule: 'test', files: { [READER + 'test/reader.test.ts']: null } },
+  { name: 'skips a test', rule: 'test', files: { [READER + 'test/reader.test.ts']: swap('test(', 'test.skip(') } },
+  { name: 'skips a test through its options', rule: 'test', files: { [READER + 'test/reader.test.ts']: swap("', () =>", "', { skip: true }, () =>") } },
+  { name: 'runs only one test', rule: 'test', files: { [READER + 'test/reader.test.ts']: swap('test(', 'test.only(') } },
+  { name: 'writes a test that checks nothing', rule: 'test', files: { [READER + 'test/reader.test.ts']: add("test('works', () => { createReader({ source: { count: 0, values: [] } }); });") } },
+  { name: 'has a step without a budget', rule: 'budget', files: { [STORE + 'budget.json']: null, [STORE + 'test/store.test.ts']: (old) => old.replace(/import budget.*\n/, '').replace('budget.stepMs', '5') } },
+  { name: 'has a budget that no test uses', rule: 'budget', files: { [STORE + 'test/store.test.ts']: (old) => old.replace(/import budget.*\n/, '').replace('budget.stepMs', '5') } },
+
+  // Copied knowledge
+  { name: 'copies a function with new names', rule: 'duplicate', files: { ...inStore(LONG_FUNCTION('bestEven', 'n', 'k')), ...inReader(LONG_FUNCTION('findTop', 'size', 'scale')) } },
+  { name: 'copies a constant', rule: 'duplicate', files: inReader('export const CAPACITY = 8;') },
+  { name: 'copies a type instead of importing it', rule: 'duplicate', files: inReader('export interface Mine { readonly count: number; readonly values: ArrayLike<number> }') },
+];
