@@ -1,0 +1,8 @@
+{
+  "name": "@barington/combat",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/movement": "*", "@barington/crowd": "*", "@barington/unit-types": "*", "@barington/units": "*" }
+}

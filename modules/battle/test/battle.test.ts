@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createBattle } from '@barington/battle';
+import budget from '../budget.json' with { type: 'json' };
+
+const shape = { points: [0, 0, 0, 1, 0, 0, 0, 1, 0], bones: [0, 0, 0], materials: [0, 0, 0], light: [1, 1, 1], triangles: [0, 1, 2] };
+const clips = [['ready', 90, true], ['walk', 24, true], ['swing', 31, false], ['struck', 16, false], ['fall', 46, false]] as const;
+const rig = {
+  near: shape, middle: shape, far: shape, boneCount: 1, walkSpeed: 1.2, swingLands: 0.5, poses: new Float32Array(300 * 12),
+  clips: clips.map(([name, rows, repeats], i) => ({ name, rows, repeats, start: i * 60, seconds: rows / 30 })),
+};
+
+function setUp(unitCount: number, clipsOf = rig) {
+  const calls = { drawn: 0 };
+  const texts: string[] = [];
+  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, draw() { calls.drawn++; }, dispose() {} };
+  const battle = createBattle({ screen, write: (text) => { texts.push(text); }, rig: clipsOf, unitCount });
+  let now = 0;
+  const run = (seconds: number) => { for (const end = now + seconds * 1000; now < end; now += 1000 / 30) battle.frame(now); };
+  /** Living units in the latest numbers. */
+  const standing = () => Number(/([\d,]+) units/.exec(texts.at(-1) ?? '')?.[1]?.replace(',', ''));
+  return { battle, calls, run, standing };
+}
+
+test('draws once per frame and shows how many units there are', () => {
+  const { calls, run, standing } = setUp(40);
+  run(1);
+  assert.ok(calls.drawn >= 30 && calls.drawn <= 31);
+  assert.equal(standing(), 40);
+});
+
+test('two armies meet and fight until one is gone', () => {
+  const { battle, run, standing } = setUp(40);
+  assert.deepEqual(Array.from(battle.standing), [20, 20]);
+  run(240);
+  const left = Array.from(battle.standing);
+  assert.ok(left.includes(0) && Math.max(...left) > 0, `${left.join(' against ')} left`);
+  assert.ok(standing() > 0 && standing() <= 20, `${standing()} left`);
+});
+
+test('says which movement is missing', () => {
+  assert.throws(() => setUp(4, { ...rig, clips: rig.clips.filter(({ name }) => name !== 'fall') }), /fall/);
+});
+
+test('survives a long pause without trying to catch up forever', () => {
+  const { battle, calls } = setUp(2000);
+  battle.frame(0);
+  const start = performance.now();
+  battle.frame(3_600_000);
+  assert.ok(performance.now() - start < 100);
+  assert.equal(calls.drawn, 2);
+});
+
+test('a frame in the thick of the fight, without the graphics card, stays within budget', () => {
+  const { battle } = setUp(budget.units);
+  const times: number[] = [];
+  for (let i = 0; i < 1200; i++) {
+    const start = performance.now();
+    battle.frame(i * (1000 / 60));
+    if (i >= 600) times.push(performance.now() - start);
+  }
+  const middle = times.reduce((sum, time) => sum + time, 0) / times.length;
+  assert.ok(middle < budget.frameMs, `${middle.toFixed(4)} ms, budget is ${budget.frameMs} ms`);
+});

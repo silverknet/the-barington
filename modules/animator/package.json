@@ -1,0 +1,8 @@
+{
+  "name": "@barington/animator",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/combat": "*", "@barington/crowd": "*", "@barington/rig": "*", "@barington/units": "*" }
+}

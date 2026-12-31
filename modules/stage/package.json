@@ -1,0 +1,8 @@
+{
+  "name": "@barington/stage",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/patterns": "*", "@barington/screen": "*", "@barington/style": "*", "three": "0.188.0", "@types/three": "0.188.0" }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@barington/battle",
+  "private": true,
+  "type": "module",
+  "kind": "app",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/animator": "*", "@barington/combat": "*", "@barington/crowd": "*", "@barington/figures": "*", "@barington/hud": "*", "@barington/materials": "*", "@barington/rig": "*", "@barington/screen": "*", "@barington/stage": "*", "@barington/style": "*", "@barington/unit-types": "*", "@barington/units": "*" }
+}

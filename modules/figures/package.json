@@ -1,0 +1,8 @@
+{
+  "name": "@barington/figures",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/animator": "*", "@barington/crowd": "*", "@barington/materials": "*", "@barington/patterns": "*", "@barington/rig": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0" }
+}

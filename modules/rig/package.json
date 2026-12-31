@@ -1,0 +1,8 @@
+{
+  "name": "@barington/rig",
+  "private": true,
+  "type": "module",
+  "kind": "library",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "three": "0.188.0", "@types/three": "0.188.0" }
+}
