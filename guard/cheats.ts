@@ -148,6 +148,8 @@ export const cheats: readonly Cheat[] = [
   { name: 'leaves out the type of a thing', rule: 'kind', files: extraItem('ghost', 'ghost', 'export const ghost = { anything: 1 };') },
   { name: 'builds on something that already builds on something', rule: 'kind', files: extraItem('mountain', 'mountain', "import { bigStone } from './big-stone.ts';\nimport type { Item } from './contract.ts';\nexport const mountain: Item = { ...bigStone, weight: 99 };") },
   { name: 'builds on two things at once', rule: 'kind', files: { ...extraItem('ghost', 'ghost', "import type { Item } from './contract.ts';\nexport const ghost: Item = { name: 'ghost', weight: 1 };"), [ITEMS + 'src/big-stone.ts']: (old) => "import { ghost } from './ghost.ts';\n" + old.replace('...stone,', '...stone, ...ghost,') } },
+  { name: 'hides logic in the list', rule: 'kind', files: { [ITEMS + 'src/items.ts']: swap('{ bigStone, stone }', '{ bigStone, stone: { ...stone, weight: stone.weight * 2 } }') } },
+  { name: 'hides a chain behind a renamed import', rule: 'kind', files: extraItem('mountain', 'mountain', "import { bigStone as stone } from './big-stone.ts';\nimport type { Item } from './contract.ts';\nexport const mountain: Item = { ...stone, weight: 99 };") },
   { name: 'has a typo in a fact', rule: 'compile', files: { [ITEMS + 'src/big-stone.ts']: swap('weight: 9', 'wieght: 9') } },
 
   // Libraries are pure functions
