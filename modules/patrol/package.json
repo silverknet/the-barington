@@ -1,0 +1,8 @@
+{
+  "name": "@barington/patrol",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/movement": "*", "@barington/units": "*" }
+}

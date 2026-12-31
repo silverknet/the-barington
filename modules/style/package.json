@@ -1,0 +1,7 @@
+{
+  "name": "@barington/style",
+  "private": true,
+  "type": "module",
+  "kind": "data",
+  "exports": { ".": "./src/index.ts" }
+}

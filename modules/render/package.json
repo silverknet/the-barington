@@ -1,0 +1,8 @@
+{
+  "name": "@barington/render",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/movement": "*", "@barington/screen": "*", "@barington/style": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0" }
+}

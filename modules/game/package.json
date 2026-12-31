@@ -1,0 +1,8 @@
+{
+  "name": "@barington/game",
+  "private": true,
+  "type": "module",
+  "kind": "app",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/hud": "*", "@barington/movement": "*", "@barington/patrol": "*", "@barington/render": "*", "@barington/screen": "*", "@barington/style": "*", "@barington/units": "*" }
+}
