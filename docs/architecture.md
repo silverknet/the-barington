@@ -27,6 +27,7 @@ modules/<name>/
 Reading 2,000 units through a contract costs the same as direct access (0.0013 ms). Returning one object per unit costs about 35 times more. So:
 
 - Hand out whole arrays, one per value. Index `i` is the same unit in every array.
+- Read what you need from another module once, before the loop. Reading `units.end` inside the loop made a movement step four times slower.
 - Return the same view every step. Never copy or allocate per step.
 
 ## Units

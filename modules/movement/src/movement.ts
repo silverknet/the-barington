@@ -29,7 +29,8 @@ export function createMovement({ units }: MovementDeps): Movement {
     },
 
     step(dt) {
-      for (let i = 0; i < units.end; i++) {
+      const { end } = units;
+      for (let i = 0; i < end; i++) {
         if (alive[i] !== 1) continue;
         const dx = targetX[i] - x[i];
         const dz = targetZ[i] - z[i];
