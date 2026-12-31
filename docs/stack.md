@@ -9,6 +9,8 @@ A new dependency needs a row here with a reason.
 | three.js | Full control in readable code, no editor-owned state | We keep rebuilding engine features |
 | Own collision and movement | Lighter and fully ours (numbers below) | We need ragdolls, debris, vehicles or stacked objects: add Rapier |
 | Blender 5.3 | Modelling and level editing, scriptable without opening it | |
+| Node's own test runner | Runs TypeScript directly, no extra dependency | |
+| oxc-parser | Reads code for our module checks. typescript-eslint does not support TypeScript 7 yet | |
 | glTF Transform | Compresses and checks exported models | |
 
 ## Why no physics engine yet

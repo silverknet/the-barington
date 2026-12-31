@@ -1,6 +1,13 @@
 # Now
 
-Nothing is built yet.
+Built: the module checks in `guard/` and one template module, `movement`. No graphics yet.
+
+## Next for the checks
+
+- Run `npm run check` on GitHub, and only merge when it passes.
+- Break code automatically to prove the tests notice.
+- A separate reviewer agent for what tools miss: bloated contracts, vague modules, copied logic.
+- In development, detect a module changing another module's data while the game runs.
 
 ## Milestone 1: prove the whole flow
 
