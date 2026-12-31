@@ -35,9 +35,8 @@ export function imports(project: Project): Violation[] {
       const report = (rule: string, why: string) => found.push({ rule, where: source.at(node), why });
       if (target === undefined) report('boundary', 'import paths must be written out');
       else if (/^(\.|\/|\w+:\/)/.test(target)) {
-        const homes = isTest ? [''] : module.kind === 'data' ? ['/src', '/data'] : ['/src'];
-        const path = join(dirname(source.path), target);
-        if (!homes.some((home) => path.startsWith(`${module.folder}${home}/`))) report('boundary', `${target} is outside this module, use its contract`);
+        const home = isTest ? module.folder : `${module.folder}/src`;
+        if (!join(dirname(source.path), target).startsWith(home + '/')) report('boundary', `${target} is outside this module, use its contract`);
       } else {
         const name = packageOf(target);
         if (own.has(name) && target !== name) report('boundary', `${target} skips the contract, import ${name}`);

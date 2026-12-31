@@ -24,7 +24,7 @@ export interface Source {
 }
 
 /**
- * system: has state. library: pure functions. data: facts in JSON files.
+ * system: has state. library: pure functions. data: facts, one file per thing.
  * app: the only one that creates systems and connects them.
  */
 export const KINDS = ['system', 'library', 'data', 'app'] as const;

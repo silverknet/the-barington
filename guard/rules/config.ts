@@ -2,7 +2,6 @@ import { basename } from 'node:path';
 import { KINDS, listFiles, type Project, type Violation } from '../project.ts';
 
 const ALLOWED_FILE = /^(package\.json|tsconfig\.json|budget\.json|src\/[\w/.-]+(?<!\.d)\.ts|test\/[\w-]+\.test\.ts)$/;
-const DATA_FILE = /^data\/[\w-]+\.json$/;
 /** Folders that may hold code. */
 const CODE = /^(modules|guard)\//;
 /** The only choice a module has: whether it may use the browser. */
@@ -15,10 +14,7 @@ export function config(project: Project): Violation[] {
     .map((where) => ({ rule: 'config', where, why: 'code belongs in a module' }));
   for (const module of project.modules) {
     const report = (file: string, why: string) => found.push({ rule: 'config', where: `${module.folder}/${file}`, why });
-    for (const file of module.files) {
-      const allowed = ALLOWED_FILE.test(file) || (module.kind === 'data' && DATA_FILE.test(file));
-      if (!allowed) report(file, 'modules hold only src/*.ts and test/*.test.ts, and data modules also data/*.json');
-    }
+    for (const file of module.files) if (!ALLOWED_FILE.test(file)) report(file, 'modules hold only src/*.ts and test/*.test.ts');
     if (!module.kind) report('package.json', `"kind" must be one of: ${KINDS.join(', ')}`);
     if (!module.name.endsWith('/' + basename(module.folder))) report('package.json', 'the package must be named after its folder');
     if (JSON.stringify(module.json('package.json')['exports']) !== '{".":"./src/index.ts"}') report('package.json', 'exports must be only src/index.ts');

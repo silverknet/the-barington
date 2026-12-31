@@ -2,7 +2,7 @@ import { child, children, flatten, nameOf, type Module, type Node, type Project,
 
 const WRITABLE = /^(Array|Map|Set|WeakMap|WeakSet|(Big)?(Int|Uint|Float)\d+(Clamped)?Array|ArrayBuffer|DataView)$/;
 
-const importedFrom = (source: Source, file: string) => source.body
+export const importedFrom = (source: Source, file: string) => source.body
   .filter((n) => n.type === 'ImportDeclaration' && nameOf(child(n, 'source')) === file)
   .flatMap((n) => children(n, 'specifiers').map((s) => nameOf(child(s, 'local'))));
 
@@ -41,7 +41,7 @@ function checkSpeed(source: Source, report: (node: Node, why: string) => void): 
 
 type Report = (node: Node | undefined, why: string) => void;
 
-const typeName = (annotation: Node | undefined) => nameOf(child(child(annotation, 'typeAnnotation'), 'typeName'));
+export const typeName = (annotation: Node | undefined) => nameOf(child(child(annotation, 'typeAnnotation'), 'typeName'));
 
 /** The first line of index.ts always exports the contract. What follows depends on the kind of module. */
 function checkIndex(module: Module, source: Source, report: Report): void {

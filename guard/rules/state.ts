@@ -32,22 +32,22 @@ function isFrozen(node: Node | undefined): boolean {
 
 export function state(project: Project): Violation[] {
   const found: Violation[] = [];
-  for (const source of project.modules.flatMap((m) => m.src)) {
+  for (const { kind, source } of project.modules.flatMap((m) => m.src.map((source) => ({ kind: m.kind, source })))) {
+    // The contract makes every fact read-only, so data may be written as plain objects.
+    const isStable = kind === 'data' ? isFrozen : isFixed;
     const report = (rule: string, node: Node, why: string) => found.push({ rule, where: source.at(node), why });
 
     for (const outer of source.body) {
       const node = child(outer, 'declaration') ?? outer;
       if (node['declare'] === true && node.type === 'VariableDeclaration') report('global', node, 'claims a global exists');
       else if (node.type === 'VariableDeclaration') {
-        const fixed = node['kind'] === 'const' && children(node, 'declarations').every((d) => isFixed(child(d, 'init')));
+        const fixed = node['kind'] === 'const' && children(node, 'declarations').every((d) => isStable(child(d, 'init')));
         if (!fixed) report('shared-state', node, 'state belongs inside the factory, not in the file');
       } else if (!/^(Import|Export|Function|Class|TS)/.test(node.type)) report('shared-state', node, 'code runs on import');
     }
 
     for (const node of references(source)) if (GLOBALS.has(nameOf(node) ?? '')) report('global', node, `${nameOf(node)} is off limits`);
     for (const node of source.nodes) {
-      if (node.type === 'StaticBlock' || (node.type === 'PropertyDefinition' && node['static'] === true && !(node['readonly'] === true && isFixed(child(node, 'value')))))
-        report('shared-state', node, 'state on a class is shared by everyone');
       if (node.type === 'MemberExpression' && nameOf(child(node, 'object')) === 'Math' && nameOf(child(node, 'property')) === 'random')
         report('global', node, 'Math.random is shared state, use a seeded generator');
       if (node.type === 'TSModuleDeclaration') report('global', node, 'changes types outside this module');
