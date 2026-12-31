@@ -16,6 +16,7 @@ One test is red until Martin decides: `draws with webgpu` expects 1 draw call an
 
 ## Next for the checks
 
+- Run the budget tests one at a time. Now they share the computer with every other test, so the crowd budget sometimes fails at 1.1 to 1.5 ms, while the same step takes 0.6 ms alone. Waits for Martin's approval.
 - Run `npm run check` on GitHub, and only merge when it passes.
 - Break code automatically to prove the tests notice.
 - A separate reviewer agent for what tools miss: bloated contracts, vague modules, copied logic.
