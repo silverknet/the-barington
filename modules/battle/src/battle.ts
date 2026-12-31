@@ -1,5 +1,83 @@
+import { createAnimator } from '@barington/animator';
+import { createClock } from '@barington/clock';
+import { createCombat, type Actions } from '@barington/combat';
+import { createCrowd } from '@barington/crowd';
+import { createFigures } from '@barington/figures';
+import { createHud } from '@barington/hud';
+import { materials } from '@barington/materials';
+import { createStage } from '@barington/stage';
+import { palettes } from '@barington/style';
+import { unitTypes } from '@barington/unit-types';
+import { createUnits } from '@barington/units';
 import type { Battle, BattleDeps } from './contract.ts';
+import { armyReach, placeOf } from './armies.ts';
 
-export function createBattle({ unitCount }: BattleDeps): Battle {
-  throw new Error(`not built yet, for ${unitCount} units`);
+/** Seconds per simulation step. Drawing happens in between, so movement stays smooth. */
+const STEP = 1 / 30;
+/** Seconds that a fallen knight stays on the field. */
+const LIE = 12;
+/** Pixels, for when nobody says how tall the picture is. */
+const USUAL_HEIGHT = 900;
+const FALL: Actions['fall'] = 3;
+
+export function createBattle({ screen, write, rig, unitCount, surface }: BattleDeps): Battle {
+  const movement = (name: string) => {
+    const clip = rig.clips.find((one) => one.name === name);
+    if (!clip) throw new Error(`the knight has no movement named ${name}`);
+    return clip;
+  };
+  const movements = { ready: movement('ready'), walk: movement('walk'), swing: movement('swing'), struck: movement('struck'), fall: movement('fall') };
+  const palette = palettes.meadow, { knight } = unitTypes;
+
+  const units = createUnits({ capacity: unitCount });
+  const crowd = createCrowd({ units: units.view });
+  const combat = createCombat({ units: units.view, places: crowd.view, orders: crowd, remove: units.remove, swingSeconds: movements.swing.seconds, struckSeconds: movements.struck.seconds, swingLands: rig.swingLands, lieSeconds: LIE });
+  const animator = createAnimator({ units: units.view, places: crowd.view, actions: combat.actions, movements, walkSpeed: rig.walkSpeed });
+  const figures = createFigures({ units: units.view, places: crowd.view, poses: animator.poses, teams: combat.teams, palette, rig, materials });
+  const stage = createStage({ screen, palette, reach: armyReach(unitCount), ...(surface && { surface }) });
+  const hud = createHud({ write });
+  const clock = createClock({ stepSeconds: STEP });
+  stage.add(figures.object);
+  stage.addShadows(figures.shadows);
+
+  for (let i = 0; i < unitCount; i++) {
+    const unit = units.spawn(), team = i % 2;
+    crowd.place({ unit, ...placeOf(i >> 1, team, unitCount), speed: knight.speed, radius: knight.radius });
+    combat.enlist({ unit, team, type: knight });
+  }
+
+  const standing = new Uint32Array(2);
+  const count = () => {
+    const { end, alive } = units.view, { action } = combat.actions;
+    standing.fill(0);
+    for (let i = 0; i < end; i++) if (alive[i] === 1 && action[i] !== FALL) standing[combat.teams[i]]++;
+  };
+  count();
+  figures.step(0);
+
+  return {
+    standing,
+
+    frame(now) {
+      const start = performance.now();
+      clock.tick(now);
+      for (let step = 0; step < clock.steps; step++) {
+        combat.step(STEP);
+        crowd.step(STEP);
+        figures.step(STEP);
+        count();
+      }
+      animator.step(clock.seconds);
+      stage.moveCamera();
+      figures.update({ between: clock.between, camera: stage.camera, height: surface?.clientHeight ?? USUAL_HEIGHT });
+      stage.draw();
+      const { drawCalls, triangles } = screen.stats;
+      hud.record({ frameMs: clock.frameMs, workMs: performance.now() - start, units: standing[0] + standing[1], drawCalls, triangles });
+    },
+
+    dispose() {
+      figures.dispose();
+      stage.dispose();
+    },
+  };
 }

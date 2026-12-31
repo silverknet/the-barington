@@ -10,6 +10,7 @@ A new dependency needs a row here with a reason.
 | Facts in TypeScript, not JSON | Names and typos are checked, and you can click through. The asset build writes a JSON copy for Blender | Non-programmers or modders need to edit them |
 | Shared systems and one file per unit type | See below | Most units turn out to need unique logic |
 | three.js | Full control in readable code, no editor-owned state | We keep rebuilding engine features |
+| WebGPU, with WebGL 2 where it is missing | Faster drawing, and one shader language for both (numbers below) | Players' computers turn out to lack it |
 | Own collision and movement | Lighter and fully ours (numbers below) | We need ragdolls, debris, vehicles or stacked objects: add Rapier |
 | Blender 5.3 | Modelling and level editing, scriptable without opening it | |
 | Node's own test runner | Runs TypeScript directly, no extra dependency | |
@@ -35,7 +36,20 @@ Walking units with shadows at 2880 × 1800 on the M4, December 2026. Millisecond
 
 A frame at 60 fps may take 16.7. "Our code" is processor time, including three.js. "Uncapped" is the average frame with no limit on the frame rate.
 
-Recommended: WebGL. Both have plenty of room at 2,000 units, and WebGL leaves more processor time for game logic. Reconsider if the graphics card becomes the limit, or if we want it to simulate units itself, which needs WebGPU. Not tested: other computers, and skeletal animation.
+Fighting knights with skeletons, shadows and generated materials, same computer and size. Two rounds of `npm run measure battle 2000`:
+
+| 2,000 knights | Our code | Uncapped frame |
+|---|---|---|
+| WebGPU | 1.9–2.2 | 3.8 |
+| The same code in a browser without WebGPU | 1.5–2.1 | 11.2–11.7 |
+
+Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in the same time, and three.js runs the same shaders on WebGL 2 where WebGPU is missing. The price is about 1 ms more processor time. Not tested: other computers.
+
+## How the knights are drawn
+
+- **Skeletons on the graphics card:** all poses are worked out once, when the model loads, and stored in a texture. A unit is only a place, a direction and two rows in that texture. So 2,000 skeletons cost 4 draw calls, but limbs cannot react freely, such as a foot that finds a slope.
+- **Three versions of the model:** about 4,300, 1,400 and 400 triangles, chosen by height on the screen.
+- **Each point follows one bone:** right for armour plates. Soft bodies, such as animals, need more.
 
 ## Why no physics engine yet
 

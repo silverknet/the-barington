@@ -9,20 +9,20 @@ const NONE = 0, SWING = 1, STRUCK = 2, FALL = 3;
 const type = { health: 30, damage: 10, reach: 1.5, rest: 0.5, speed: 2, radius: 0.5 };
 
 /** Units that stand where the test puts them, and remember their orders. */
-function field(places: readonly (readonly [x: number, z: number, team: number])[], fighter: EnlistCommand['type'] = type) {
+function field(places: readonly (readonly [x: number, z: number, team: number])[], fighter: EnlistCommand['type'] = type, turns = true) {
   const count = places.length;
   const alive = new Uint8Array(count).fill(1);
   const x = Float32Array.from(places, ([value]) => value), z = Float32Array.from(places, ([, value]) => value);
   const facingX = new Float32Array(count), facingZ = new Float32Array(count).fill(1);
   const goals = new Map<number, MoveCommand>();
-  const roomy: number[] = [], removed: number[] = [];
+  const roomy: number[] = [], removed: number[] = [], faced: number[] = [];
   const combat = createCombat({
     units: { end: count, alive },
     places: { x, z, facingX, facingZ, speed: new Float32Array(count) },
     orders: {
       go(command) { goals.set(command.unit, command); },
       stop(unit) { goals.delete(unit); },
-      face({ unit, x: toX, z: toZ }) { const dx = toX - (x[unit] ?? 0), dz = toZ - (z[unit] ?? 0), length = Math.hypot(dx, dz); facingX[unit] = dx / length; facingZ[unit] = dz / length; },
+      face({ unit, x: toX, z: toZ }) { faced.push(unit); if (!turns) return; const dx = toX - (x[unit] ?? 0), dz = toZ - (z[unit] ?? 0), length = Math.hypot(dx, dz); facingX[unit] = dx / length; facingZ[unit] = dz / length; },
       makeRoom(unit) { roomy.push(unit); },
     },
     remove(unit) { removed.push(unit); alive[unit] = 0; },
@@ -30,7 +30,7 @@ function field(places: readonly (readonly [x: number, z: number, team: number])[
   });
   places.forEach(([, , team], unit) => combat.enlist({ unit, team, type: fighter }));
   const run = (seconds: number, each = () => {}) => { for (let time = 0; time < seconds - 1e-9; time += DT) { combat.step(DT); each(); } };
-  return { combat, goals, roomy, removed, x, z, alive, run };
+  return { combat, goals, roomy, removed, faced, x, z, alive, run };
 }
 
 test('walks to the nearest enemy, but not into it', () => {
@@ -48,16 +48,44 @@ test('leaves its own team alone', () => {
 });
 
 test('swings when the enemy is in reach, and the hit lands halfway', () => {
-  const { combat, run } = field([[0, 0, 0], [1.3, 0, 1]], { ...type, damage: 1 });
-  const seen: number[] = [];
-  let swung = 0, struck = 0;
+  const { combat, run } = field([[0, 0, 0], [1.3, 0, 1]], { ...type, damage: 1000 });
+  let steps = 0, swung = 0, fell = 0;
   run(4, () => {
-    seen.push(combat.actions.action[0] ?? NaN);
-    if (!swung && combat.actions.action[0] === SWING) swung = seen.length;
-    if (!struck && combat.actions.action[1] === STRUCK) struck = seen.length;
+    steps++;
+    const actions = Array.from(combat.actions.action);
+    if (!swung && actions.includes(SWING)) swung = steps;
+    if (!fell && actions.includes(FALL)) fell = steps;
   });
   assert.ok(swung, 'swings');
-  assert.ok(seen.includes(NONE), 'rests between swings');
+  assert.ok(Math.abs((fell - swung) * DT - 0.5) < 0.05, `lands after ${(fell - swung) * DT} seconds`);
+});
+
+test('rests between two swings', () => {
+  const { combat, run } = field([[0, 0, 0], [1.3, 0, 1]], { ...type, damage: 0 });
+  const rests: number[] = [];
+  let swings = false, since = 0;
+  run(20, () => {
+    const swinging = combat.actions.action[0] === SWING;
+    if (swinging && !swings && since > 0) rests.push(since * DT);
+    since = swinging ? 0 : since + 1;
+    swings = swinging;
+  });
+  assert.ok(rests.length > 5, `${rests.length} rests`);
+  assert.ok(rests.slice(1).every((rest) => rest > 0.2 && rest < 1.5), `rests for ${rests.map((rest) => rest.toFixed(2)).join()} seconds`);
+});
+
+test('a hit shows on an enemy that is doing nothing else', () => {
+  const { combat, run } = field([[0, 0, 0], [1.3, 0, 1]], { ...type, damage: 1 });
+  combat.enlist({ unit: 1, team: 1, type: { ...type, rest: 100 } });
+  let struck = false;
+  run(10, () => { struck ||= Array.from(combat.actions.action).includes(STRUCK); });
+  assert.ok(struck);
+});
+
+test('looks at its enemy before it swings', () => {
+  const { combat, faced, run } = field([[0, 0, 0], [1.3, 0, 1]], type, false);
+  run(3, () => assert.deepEqual(Array.from(combat.actions.action), [NONE, NONE], 'does not swing at the air'));
+  assert.deepEqual([...new Set(faced)].sort(), [0, 1]);
 });
 
 test('three hits of ten bring down thirty health', () => {
@@ -102,6 +130,13 @@ test('not everybody attacks the same enemy', () => {
   run(1);
   const rows = new Set(Array.from({ length: 6 }, (_, unit) => Math.round((goals.get(unit)?.z ?? NaN) / 1.2)));
   assert.ok(rows.size >= 3, `only ${rows.size} different enemies`);
+});
+
+test('some go for an enemy further away when the nearest has enough attackers', () => {
+  const { goals, run } = field([...Array.from({ length: 6 }, (_, i) => [0, i * 0.1, 0] as const), [12, 0, 1], [12, -4, 1]]);
+  run(1);
+  const near = Array.from({ length: 6 }, (_, unit) => goals.get(unit)?.z ?? NaN).filter((z) => z > -2).length;
+  assert.ok(near >= 2 && near <= 4, `${near} of 6 go for the nearest`);
 });
 
 test('a new unit with a used number starts fresh', () => {

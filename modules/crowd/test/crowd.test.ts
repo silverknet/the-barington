@@ -39,6 +39,35 @@ test('turns to where it walks, without jumping', () => {
   assert.ok(Math.abs(Math.hypot(crowd.view.facingX[0] ?? NaN, crowd.view.facingZ[0] ?? NaN) - 1) < 1e-3);
 });
 
+test('turns the short way, left and right', () => {
+  for (const side of [-1, 1]) {
+    const crowd = crowdOf(1);
+    crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+    crowd.face({ unit: 0, x: side, z: 0 });
+    run(crowd, 0.25);
+    assert.ok((crowd.view.facingX[0] ?? NaN) * side > 0.95, `looks ${crowd.view.facingX[0]} after a quarter of a second`);
+  }
+});
+
+test('gets up to speed instead of jumping to it', () => {
+  const crowd = crowdOf(1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.go({ unit: 0, x: 8, z: 0 });
+  crowd.step(DT);
+  assert.ok(at(crowd, 0).x > 0 && at(crowd, 0).x < DT, `moved ${at(crowd, 0).x} metres in the first step`);
+});
+
+test('a unit that is placed stands still, whatever it did before', () => {
+  const crowd = crowdOf(1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.go({ unit: 0, x: 50, z: 0 });
+  run(crowd, 1);
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  assert.equal(crowd.view.speed[0], 0);
+  crowd.step(DT);
+  assert.deepEqual(at(crowd, 0), { x: 0, z: 0 });
+});
+
 test('stops when told, and looks at a point when told', () => {
   const crowd = crowdOf(1);
   crowd.place({ unit: 0, x: 0, z: 0, ...standing });
@@ -107,6 +136,16 @@ test('others walk straight through a unit that made room', () => {
   run(crowd, 4);
   assert.deepEqual(at(crowd, 0), { x: 0, z: 0 });
   assert.ok(Math.abs(at(crowd, 1).z) < 1e-3);
+});
+
+test('a unit that is not alive is in nobody\'s way', () => {
+  const alive = new Uint8Array(2).fill(1);
+  const crowd = createCrowd({ units: { end: 2, alive } });
+  crowd.place({ unit: 0, x: 0, z: 0, ...standing });
+  crowd.place({ unit: 1, x: 0.4, z: 0, ...standing });
+  alive[0] = 0;
+  run(crowd, 1);
+  assert.deepEqual(at(crowd, 1), { x: 0.4, z: 0 });
 });
 
 test('forgets a unit that died, even if its number is used again', () => {

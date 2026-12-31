@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>the-barington: battle</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f24; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    pre { position: fixed; top: 12px; left: 12px; margin: 0; padding: 10px 12px; border-radius: 6px; background: #000a; color: #fff; font: 12px/1.5 ui-monospace, monospace; pointer-events: none; }
+    pre:empty { display: none; }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <pre></pre>
+  <!-- Connects the battle to a real browser. Try ?units=2000. Drag to move, right-drag to turn, scroll to zoom. -->
+  <script type="module">
+    import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+    import { createBattle } from '@barington/battle';
+    import { bakeRig } from '@barington/rig';
+    import { createScreen } from '@barington/screen';
+
+    const options = new URLSearchParams(location.search);
+    const hud = document.querySelector('pre');
+    const canvas = document.querySelector('canvas');
+    const screen = createScreen({ canvas, backend: 'webgpu' });
+    const resize = () => screen.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
+    addEventListener('resize', resize);
+    resize();
+
+    const model = await new GLTFLoader().loadAsync('/gen/knight.glb').catch(() => {
+      hud.textContent = 'The knight is not built yet. Run: npm run assets';
+      throw new Error(hud.textContent);
+    });
+    await screen.ready;
+
+    const battle = createBattle({
+      screen,
+      write: (text) => { hud.textContent = `${screen.backend}\n${text}`; },
+      rig: bakeRig(model),
+      unitCount: Number(options.get('units') ?? 200),
+      surface: canvas,
+    });
+    const frame = (now) => { battle.frame(now); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

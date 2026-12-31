@@ -15,6 +15,8 @@ export interface StageDeps {
 export interface Stage {
   readonly camera: PerspectiveCamera;
   add(object: Object3D): void;
+  /** Adds something that casts a shadow but is never seen itself. */
+  addShadows(object: Object3D): void;
   /** Follows the player's hand and the shape of the screen. Call before anything that looks at the camera. */
   moveCamera(): void;
   draw(): void;

@@ -1,15 +1,17 @@
 """Builds the knight for the game: three versions of the mesh, one skeleton, five movements.
 
-Blender -b --factory-startup -P tools/knight/build.py -- <output folder> [folder for pictures]
-Reads materials.json from the output folder, writes knight.glb and knight.blend.
+Run with: npm run assets
+Blender -b --factory-startup -P tools/knight/build.py -- <work folder> <game folder> [folder for pictures]
+Reads materials.json from the work folder. Writes knight.blend there, and knight.glb to the game folder.
 """
 import sys, json, math, os
+sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-ARGS = sys.argv[sys.argv.index('--') + 1:]; OUT = ARGS[0]; PICTURES = ARGS[1] if len(ARGS) > 1 else None
+ARGS = sys.argv[sys.argv.index('--') + 1:]; WORK, GAME = ARGS[:2]; PICTURES = ARGS[2] if len(ARGS) > 2 else None
 from model import *
 from poses import movements, solve, WALK_SPEED, SWING_LANDS, PELVIS, WAIST, NECK, PLUME, V, M
 FPS = 30
-MATERIALS = json.load(open(f'{OUT}/materials.json')); ORDER = list(MATERIALS)
+MATERIALS = json.load(open(f'{WORK}/materials.json')); ORDER = list(MATERIALS)
 forearm = (V(RW) - V(RE)).normalized()
 STANDING = dict(legs=LEGS, arms={'R': (RS, RE, RW), 'L': (LS, LE, LW)}, cloth=CLOTH, blade=g.copy(), knuckles=(forearm - g * forearm.dot(g)).normalized())
 MOVES = movements(STANDING)
@@ -48,7 +50,7 @@ for name, (pose, seconds, repeats) in MOVES.items():
             bone.keyframe_insert('location', frame=i); bone.keyframe_insert('rotation_quaternion', frame=i)
 rig.animation_data.action = bpy.data.actions['ready']; scene.frame_start, scene.frame_end = 0, round(MOVES['ready'][1] * FPS)
 for o in scene.objects: o.hide_set(False); o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=f'{OUT}/knight.glb', export_normals=False, export_animations=True, export_animation_mode='ACTIONS', export_force_sampling=True, export_extras=True, export_optimize_animation_size=False, use_selection=True)
+bpy.ops.export_scene.gltf(filepath=f'{GAME}/knight.glb', export_normals=False, export_animations=True, export_animation_mode='ACTIONS', export_force_sampling=True, export_extras=True, export_optimize_animation_size=False, use_selection=True)
 
 # ---------------------------------------------------------------- colours, so it looks right when opened in Blender
 def linear(h):
@@ -59,7 +61,7 @@ def preview(me, m, team='#b5332d'):
     for c, k in zip(m['materials'], m['light']): base = linear(MATERIALS[c]['colour']); out += [*(base[i] * (t[i] if MATERIALS[c]['team'] else 1) * k for i in range(3)), 1]
     me.color_attributes.new('preview', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', out)
 for name, m in VERSIONS.items(): preview(bpy.data.meshes[name], m); bpy.data.objects[name].hide_set(name != 'near')
-bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/knight.blend')
+bpy.ops.wm.save_as_mainfile(filepath=f'{WORK}/knight.blend')
 
 if PICTURES:
     exec(open(f'{HERE}/pictures.py').read())

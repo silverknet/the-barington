@@ -1,0 +1,7 @@
+{
+  "name": "@barington/clock",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" }
+}

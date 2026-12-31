@@ -3,6 +3,7 @@ import type { PosesView } from '@barington/animator';
 import type { CrowdView } from '@barington/crowd';
 import type { Materials } from '@barington/materials';
 import type { Rig } from '@barington/rig';
+import type { Palette } from '@barington/style';
 import type { UnitsView } from '@barington/units';
 
 export interface FiguresDeps {
@@ -11,8 +12,8 @@ export interface FiguresDeps {
   readonly poses: PosesView;
   /** Team by unit number. */
   readonly teams: ArrayLike<number>;
-  /** One colour per team, written as #rrggbb. */
-  readonly colours: readonly string[];
+  /** The colours of the teams, and of the sky and ground that metal reflects. */
+  readonly palette: Palette;
   readonly rig: Rig;
   readonly materials: Materials;
 }
@@ -34,8 +35,10 @@ export interface FiguresCount {
 
 /** Shows every unit as an animated figure. The graphics card bends the skeletons. */
 export interface Figures {
-  /** Add this to a scene once. */
+  /** The visible units. Add this to a scene once. */
   readonly object: Object3D;
+  /** Simpler versions that are only meant to cast shadows. */
+  readonly shadows: Object3D;
   /** Takes in the places of a finished simulation step. Call after crowd. */
   step(dt: number): void;
   /** Prepares the next frame. */

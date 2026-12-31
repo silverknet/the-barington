@@ -6,13 +6,15 @@ import { build, preview } from 'vite';
 import { withPage } from './browser.ts';
 
 /**
- * Compares WebGL and WebGPU on this machine in under a minute. Works the graphics card hard, so leave the computer alone.
+ * Compares WebGL and WebGPU on this machine in about a minute. Works the graphics card hard, so leave the computer alone.
  * Another unit count: npm run measure 10000
+ * The battle, with a browser that lacks WebGPU as "webgl": npm run measure battle 2000
  */
 const BACKENDS = ['webgl', 'webgpu'] as const;
-const units = Number(process.argv[2] ?? 2000);
-const ROUNDS = 3;
-const WARM_UP_MS = 1000;
+const [scene, count] = process.argv[2] === 'battle' ? ['battle', process.argv[3]] as const : ['units', process.argv[2]] as const;
+const units = Number(count ?? 2000);
+/** The battle warms up until the armies have met, so it gets fewer rounds. */
+const { page: path, rounds: ROUNDS, warmUpMs: WARM_UP_MS } = { units: { page: '', rounds: 3, warmUpMs: 1000 }, battle: { page: 'battle.html', rounds: 2, warmUpMs: 5000 } }[scene];
 const MEASURE_MS = 1500;
 /** Stops everything, Chrome included, if something hangs. */
 const LONGEST_MS = 90_000;
@@ -27,15 +29,16 @@ interface Frames {
 /** Runs in the page. */
 const COLLECT = `new Promise((done) => {
   const times = [];
-  const start = performance.now();
-  let previous = start;
-  const frame = () => {
-    const now = performance.now();
-    times.push(now - previous);
+  let start, previous;
+  // The browser's own time of each frame. Reading the clock here would also count the work done before it.
+  const frame = (now) => {
+    if (previous !== undefined) times.push(now - previous);
+    start ??= now;
     previous = now;
     if (now - start < ${MEASURE_MS}) return requestAnimationFrame(frame);
+    const average = (now - start) / times.length;
     times.sort((a, b) => a - b);
-    done({ average: (now - start) / times.length, slow: times[Math.floor(times.length * 0.99)], hud: document.querySelector('pre').innerText });
+    done({ average, slow: times[Math.floor(times.length * 0.99)], hud: document.querySelector('pre').innerText });
   };
   requestAnimationFrame(frame);
 })`;
@@ -62,12 +65,13 @@ setTimeout(() => { console.error('Stopped: took too long.'); process.exit(1); },
 
 const root = join(import.meta.dirname, '..');
 const outDir = mkdtempSync(join(tmpdir(), 'barington-'));
-await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true } });
+await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true, rolldownOptions: { input: [join(root, 'index.html'), join(root, 'battle.html')] } } });
 const server = await preview({ root, logLevel: 'error', preview: { port: 0 }, build: { outDir } });
 
 const measure = (backend: string, uncapped: boolean) => {
   stopIfStrained();
-  return withPage({ url: `${server.resolvedUrls?.local[0]}?backend=${backend}&units=${units}`, visible: true, uncapped }, async (page) => {
+  return withPage({ url: `${server.resolvedUrls?.local[0]}${path}?backend=${backend}&units=${units}`, visible: true, uncapped, withoutWebGpu: scene === 'battle' && backend === 'webgl' }, async (page) => {
+    await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 10_000 });
     await page.waitForTimeout(WARM_UP_MS);
     const frames = await page.evaluate<Frames>(COLLECT);
     if (!frames.hud.startsWith(`${backend}\n`)) throw new Error(`${backend} is not available here`);

@@ -1,5 +1,5 @@
 node_modules/
 dist/
-public/gen/
+tools/gen/
 .DS_Store
 .claude/settings.local.json

@@ -81,6 +81,28 @@ test('flows into a new movement instead of jumping', () => {
   assert.ok((mix[0] ?? NaN) > 0 && (mix[0] ?? NaN) < 0.3);
 });
 
+test('a unit that is pushed around does not keep switching between walking and standing', () => {
+  const { speed, animator, run, inside, to } = setUp();
+  speed[0] = 1;
+  run(1);
+  let stood = false;
+  for (let i = 0; i < 120; i++) { speed[0] = i % 2 ? 0.3 : 0.5; animator.step(1 / 60); stood ||= (to[0] ?? NaN) < movements.walk.start; }
+  assert.equal(stood, false);
+  speed[0] = 0;
+  run(1);
+  assert.ok(inside(movements.ready));
+  speed[0] = 0.3;
+  run(1);
+  assert.ok(inside(movements.ready), 'a small push does not make it walk');
+});
+
+test('one long frame does not make a unit get up again', () => {
+  const { begin, animator, row } = setUp();
+  begin(0, FALL);
+  for (let i = 0; i < 40; i++) animator.step(0.4);
+  assert.equal(row(), 161 + 45);
+});
+
 test('a fallen unit stays down', () => {
   const { begin, run, row } = setUp();
   begin(0, FALL);

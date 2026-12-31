@@ -59,7 +59,7 @@ def walk(t):
     p.update(shift=(.022 * c(.3), 0, -.062 - .018 * c(.05, 2)), pelvis=(3, -3 * c(.3), -7 * c(0)), chest=(4 + 1.2 * c(.1, 2), 3 * c(.3), 13 * c(.02)), head=(-5 - 1.5 * c(.14, 2), 0, -6 * c(.02)))
     p.update(plume=(4 + 5 * c(.2, 2), 0, 0), handR=(-.425, -.13 - .1 * c(.02), 1.035 + .02 * c(.1)), gripR=(-8 * c(.06) - 4, 0, 3 * c(0)), handL=(.36, -.2 + .045 * c(.02), 1.06 + .012 * c(.16, 2)), gripL=(3 * c(.1), 0, 4 * c(.02)))
     p.update(cape=[8 + i * 2.2 + (2 + i * 1.3) * c(.12 + i * .055, 2) for i in range(6)], sway=[(1 + i * .5) * c(.35 + i * .06) for i in range(6)], cloth=[-2 + (1 + i * 2.5) * c(.2 + i * .06, 2) for i in range(3)], trail=9); return p
-WALK_SECONDS = .84; WALK_SPEED = 2 * .29 / (.6 * WALK_SECONDS)
+WALK_SECONDS = 25 / 30; WALK_SPEED = 2 * .29 / (.6 * WALK_SECONDS)
 def idle(t):
     c = lambda x, n=1: math.cos(TAU * n * (t - x)); b = c(0, 2)
     return dict(shift=(.012 * c(.2), 0, -.012 + .004 * b), pelvis=(0, 0, 1.5 * c(.2)), chest=(1.2 * b, 0, 2 * c(.25)), head=(1.5 * c(.1, 2), 0, 13 * c(.4)), plume=(2 * c(.2, 2), 0, 0), handR=(-.425, -.16, 1.03 + .008 * b), gripR=(2.5 * c(.1, 2), 0, 2 * c(.3)), handL=(.36, -.2, 1.06 + .008 * b),

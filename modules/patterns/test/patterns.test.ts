@@ -42,3 +42,12 @@ test('every pattern looks different, and is the same each time', () => {
   assert.equal(new Set(pictures).size, kinds.length);
   assert.deepEqual(pictures, kinds.map((kind) => Array.from(drawPattern({ kind, size: 32 }).values).join()));
 });
+
+test('every second row of rings is shifted by half a ring', () => {
+  const tile = drawPattern({ kind: 'rings', size: 64 });
+  // Four rows of four rings, so a row is 16 pixels high and a ring 16 pixels wide.
+  const row = (y: number, shift: number) => Array.from({ length: 64 }, (_, x) => at(tile, x + shift, y));
+  const difference = (a: readonly number[], b: readonly number[]) => a.reduce((sum, value, i) => sum + Math.abs(value - (b[i] ?? NaN)), 0) / a.length;
+  assert.ok(difference(row(8, 0), row(24, 8)) < 0.01, 'the same after half a ring');
+  assert.ok(difference(row(8, 0), row(24, 0)) > 0.1, 'not the same without the shift');
+});

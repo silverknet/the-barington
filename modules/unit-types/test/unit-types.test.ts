@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { unitTypes } from '@barington/unit-types';
 
 test('every unit can walk, fight and lose', () => {
-  for (const [name, type] of Object.entries(unitTypes)) for (const [fact, value] of Object.entries({ ...type })) assert.ok(value > 0, `${name}.${fact}`);
+  for (const [name, { health, damage, reach, rest, speed, radius }] of Object.entries(unitTypes))
+    for (const value of [health, damage, reach, rest, speed, radius]) assert.ok(value > 0, name);
 });
 
 test('fighters can reach each other without standing inside each other', () => {

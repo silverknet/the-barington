@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, type Camera, type Scene } from 'three';
 import { createBattle } from '@barington/battle';
 import budget from '../budget.json' with { type: 'json' };
 
@@ -11,15 +12,27 @@ const rig = {
 };
 
 function setUp(unitCount: number, clipsOf = rig) {
-  const calls = { drawn: 0 };
+  const calls: { drawn: number; scene?: Scene; camera?: Camera } = { drawn: 0 };
   const texts: string[] = [];
-  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, draw() { calls.drawn++; }, dispose() {} };
+  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, draw(scene: Scene, camera: Camera) { calls.drawn++; calls.scene = scene; calls.camera = camera; }, dispose() {} };
   const battle = createBattle({ screen, write: (text) => { texts.push(text); }, rig: clipsOf, unitCount });
   let now = 0;
   const run = (seconds: number) => { for (const end = now + seconds * 1000; now < end; now += 1000 / 30) battle.frame(now); };
   /** Living units in the latest numbers. */
   const standing = () => Number(/([\d,]+) units/.exec(texts.at(-1) ?? '')?.[1]?.replace(',', ''));
-  return { battle, calls, run, standing };
+  /** Knights in the latest picture, or among the things that only cast shadows, and every number that differs per knight. */
+  const figures = (onlyShadows = false) => {
+    let count = 0;
+    const lists: number[][] = [];
+    calls.scene?.traverse((part) => {
+      if (!(part instanceof Mesh) || !(part.geometry instanceof InstancedBufferGeometry) || !calls.camera || part.layers.test(calls.camera.layers) === onlyShadows) return;
+      const { instanceCount, attributes } = part.geometry;
+      count += instanceCount;
+      for (const attribute of Object.values(attributes)) if (attribute instanceof InstancedBufferAttribute) lists.push(Array.from(attribute.array.slice(0, instanceCount * attribute.itemSize)));
+    });
+    return { count, lists };
+  };
+  return { battle, calls, run, standing, figures, screen };
 }
 
 test('draws once per frame and shows how many units there are', () => {
@@ -36,6 +49,33 @@ test('two armies meet and fight until one is gone', () => {
   const left = Array.from(battle.standing);
   assert.ok(left.includes(0) && Math.max(...left) > 0, `${left.join(' against ')} left`);
   assert.ok(standing() > 0 && standing() <= 20, `${standing()} left`);
+});
+
+test('every knight is in the picture and has a shadow, and moves', () => {
+  const { run, figures } = setUp(40);
+  run(0.1);
+  assert.deepEqual([figures().count, figures(true).count], [40, 40]);
+  const before = figures().lists.filter((list) => list.length > 0);
+  run(1);
+  const after = figures().lists.filter((list) => list.length > 0);
+  assert.ok(before.length > 1 && before.length === after.length);
+  before.forEach((list, i) => assert.notDeepEqual(list, after[i]));
+});
+
+test('a fallen knight still lies there, but no longer counts', () => {
+  const { battle, run, figures } = setUp(40);
+  let most = 0;
+  for (let i = 0; i < 40; i++) { run(1); most = Math.max(most, figures().count - Array.from(battle.standing).reduce((sum, count) => sum + count)); }
+  assert.ok(most > 0);
+});
+
+test('the picture follows the shape of the window', () => {
+  const { run, screen, calls } = setUp(4);
+  run(0.1);
+  screen.aspect = 0.5;
+  run(0.1);
+  assert.ok(calls.camera instanceof PerspectiveCamera);
+  assert.equal(calls.camera.aspect, 0.5);
 });
 
 test('says which movement is missing', () => {
