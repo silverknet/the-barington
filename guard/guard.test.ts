@@ -74,10 +74,21 @@ describe('locked files need approval', () => {
     assert.deepEqual(pendingApproval(root), ['added modules/extra/src/contract.ts', 'deleted modules/store/test/store.test.ts']);
   });
 
-  test('ordinary code needs no approval', () => {
+  test('changing the rules or settings for Claude', () => {
+    const root = project('claude files');
+    recordApproval(root);
+    mkdirSync(join(root, '.claude/rules'), { recursive: true });
+    writeFileSync(join(root, '.claude/rules/modules.md'), '');
+    writeFileSync(join(root, '.claude/settings.json'), '{}');
+    assert.deepEqual(pendingApproval(root), ['added .claude/rules/modules.md', 'added .claude/settings.json']);
+  });
+
+  test('ordinary code and personal settings need no approval', () => {
     const root = project('ordinary');
     recordApproval(root);
     writeFileSync(join(root, 'modules/store/src/store.ts'), '');
+    mkdirSync(join(root, '.claude'));
+    writeFileSync(join(root, '.claude/settings.local.json'), '{}');
     assert.deepEqual(pendingApproval(root), []);
   });
 
