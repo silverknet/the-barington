@@ -1,6 +1,6 @@
 # Now
 
-Built: the module checks in `guard/` and one template module, `movement`. No graphics yet.
+Built: the module checks in `guard/` and two modules, `units` and `movement`. No graphics yet.
 
 ## Next for the checks
 

@@ -28,7 +28,10 @@ Reading 2,000 units through a contract costs the same as direct access (0.0013 m
 
 - Hand out whole arrays, one per value. Index `i` is the same unit in every array.
 - Return the same view every step. Never copy or allocate per step.
-- Put boundaries where data crosses once per step. If two modules need each other for every unit, they are one module.
+
+## Units
+
+`units` alone decides which units exist and gives each a number. Every other module stores its own data about a unit at that index, and skips numbers that are not alive. A freed number is reused, so a module that remembers another unit must drop it when that unit dies.
 
 ## Workflow
 
