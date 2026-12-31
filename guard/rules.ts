@@ -1,3 +1,15 @@
-import type { Violation } from './project.ts';
+import { readProject, type Project, type Violation } from './project.ts';
+import { config } from './rules/config.ts';
+import { contract } from './rules/contract.ts';
+import { duplicates } from './rules/duplicates.ts';
+import { imports } from './rules/imports.ts';
+import { state } from './rules/state.ts';
+import { tests } from './rules/tests.ts';
+import { types } from './rules/types.ts';
 
-export function checkRules(_root: string): Violation[] { return []; }
+const rules: readonly ((project: Project) => Violation[])[] = [config, contract, duplicates, imports, state, tests, types];
+
+export function checkRules(root: string): Violation[] {
+  const project = readProject(root);
+  return rules.flatMap((rule) => rule(project));
+}
