@@ -11,7 +11,7 @@ const STYLE: Style = {
   painting: { earth: '#86704a', strokes: 0.16, strokeLength: 6, bare: 0.05, spotSize: 7, softness: 0.3 },
   filter: {
     colours: { exposure: 0, temperature: 6500, tint: 0, shadows: '#5a4fc0', lights: '#e6e0ff', strength: 0.5, vividness: 1.05, look: 'none', view: 'standard', gamma: 1, curves: { all: [], red: [], green: [], blue: [] } },
-    glow: { strength: 0, size: 0.6, threshold: 0.9 }, occlusion: { strength: 0, radius: 0.8 }, focus: { blur: 0, depth: 0.25 }, lens: { sharpness: 0, fringe: 0, vignette: 0, grain: 0 },
+    glow: { strength: 0, size: 0.6, threshold: 0.9 }, occlusion: { strength: 0, radius: 0.8 }, focus: { blur: 0, depth: 0.25, seconds: 0, swing: 0, sparkle: 0 }, lens: { sharpness: 0, fringe: 0, vignette: 0, grain: 0 },
   },
 };
 

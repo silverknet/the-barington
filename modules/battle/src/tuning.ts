@@ -75,7 +75,10 @@ export function controlsFor(style: Style, show: (appearance: Appearance) => void
       number('Corner shade', occlusion.strength, 0, 1, (strength) => { filter = { ...filter, occlusion: { ...filter.occlusion, strength } }; }),
       number('Shade reach', occlusion.radius, 0.1, 4, (radius) => { filter = { ...filter, occlusion: { ...filter.occlusion, radius } }; }),
       number('Focus blur', focus.blur, 0, 1, (blur) => { filter = { ...filter, focus: { ...filter.focus, blur } }; }),
-      number('Focus depth', focus.depth, 0, 1, (depth) => { filter = { ...filter, focus: { ...filter.focus, depth } }; }),
+      number('Focus depth', focus.depth, 0, 0.5, (depth) => { filter = { ...filter, focus: { ...filter.focus, depth } }; }),
+      number('Focus time', focus.seconds, 0, 2, (seconds) => { filter = { ...filter, focus: { ...filter.focus, seconds } }; }),
+      number('Focus swing', focus.swing, 0, 1, (swing) => { filter = { ...filter, focus: { ...filter.focus, swing } }; }),
+      number('Light discs', focus.sparkle, 0, 1, (sparkle) => { filter = { ...filter, focus: { ...filter.focus, sparkle } }; }),
     ] },
     { title: 'Lens', folded: true, controls: [
       number('Sharpness', lens.sharpness, 0, 1, (sharpness) => { filter = { ...filter, lens: { ...filter.lens, sharpness } }; }),

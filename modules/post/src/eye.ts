@@ -1,5 +1,5 @@
 import { WebGLCoordinateSystem, type Camera, type DepthTexture } from 'three';
-import { texture, uniform } from 'three/tsl';
+import { int, texture, uniform } from 'three/tsl';
 import { Vector2, type Node } from 'three/webgpu';
 
 /** Share of the picture that keeps a place inside of it. */
@@ -12,7 +12,7 @@ export function createEye(depth: DepthTexture) {
     /** Metres to the side and up at a distance of one metre, at the edges of the picture. */
     slope,
     /** Metres from the camera. */
-    distanceAt: (place: Node<'vec2'>) => top.div(texture(depth, place.clamp(EDGE, 1 - EDGE)).r.add(shift)),
+    distanceAt: (place: Node<'vec2'>) => top.div(texture(depth, place.clamp(EDGE, 1 - EDGE)).level(int(0)).r.add(shift)),
 
     look({ projectionMatrix: { elements }, coordinateSystem }: Camera) {
       // WebGL counts depth from -1 to 1 before it stores it from 0 to 1.

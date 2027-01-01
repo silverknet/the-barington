@@ -71,6 +71,8 @@ test('the sliders change the battle while it runs, and are remembered', { timeou
       const ground = async () => { await page.waitForTimeout(300); return (await page.screenshot({ clip: { x: 200, y: 700, width: 40, height: 40 } })).toString('base64'); };
       const slider = (label: string) => page.locator('label', { hasText: label }).locator('input');
       await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 30_000 });
+      // The focus follows the knights, so it would change this piece of ground all the time.
+      await slider('Focus blur').fill('0');
       const before = await ground();
       await slider('Green').fill('#a04040');
       const red = await ground();

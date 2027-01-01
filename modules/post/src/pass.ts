@@ -13,7 +13,7 @@ export interface Pass {
   dispose(): void;
 }
 
-export function createPass(renderer: WebGPURenderer, colour: Node<'vec4'>, blending: Blending = NoBlending): Pass {
+export function createPass(renderer: WebGPURenderer, colour: Node, blending: Blending = NoBlending): Pass {
   const material = new NodeMaterial();
   material.fragmentNode = colour;
   material.blending = blending;

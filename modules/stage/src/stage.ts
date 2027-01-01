@@ -90,7 +90,7 @@ export function createStage({ screen, palette, light, surface, reach }: StageDep
       aimSun();
     },
 
-    draw() { screen.draw(scene, camera); },
+    draw(seconds) { screen.draw(scene, camera, seconds); },
 
     dispose() {
       controls?.dispose();

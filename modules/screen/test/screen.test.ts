@@ -15,11 +15,11 @@ const PAGE = (backend: string) => `
   scene.add(new AmbientLight('white', 4), new Mesh(new BoxGeometry(), new MeshLambertMaterial({ color: 'red' })));
   const camera = new PerspectiveCamera(50, screen.aspect, 0.1, 10);
   camera.position.z = 3;
-  screen.draw(scene, camera);
+  screen.draw(scene, camera, 0.5);
   await screen.ready;
-  screen.draw(scene, camera);
+  screen.draw(scene, camera, 0.5);
   const expected = '${backend}' === 'webgpu' && await navigator.gpu?.requestAdapter() ? 'webgpu' : 'webgl';
-  screen.draw(scene, camera);
+  screen.draw(scene, camera, 0.5);
   const copy = document.createElement('canvas').getContext('2d');
   copy.drawImage(canvas, 0, 0);
   const pixel = (x, y) => [...copy.getImageData(x, y, 1, 1).data.slice(0, 3)];
@@ -43,7 +43,7 @@ const SHADOWS = (backend: string) => `
     scene.add(box, floor, sun);
     const camera = new PerspectiveCamera(50, 2, 0.1, 20);
     camera.position.z = 8;
-    screen.draw(scene, camera);
+    screen.draw(scene, camera, 0.5);
     const { drawCalls } = screen.stats;
     screen.dispose();
     return drawCalls;
@@ -59,11 +59,11 @@ const FILTERED = (backend: string, withoutWebGpu: boolean) => `
   const told = [];
   const createPost = ({ renderer, filter }) => {
     told.push('made for ' + filter + (renderer.isWebGPURenderer ? '' : ' without a renderer'));
-    return { set: (next) => told.push('set ' + next), draw: (...both) => told.push('draw ' + both.map(({ name }) => name)), dispose: () => told.push('gone') };
+    return { set: (next) => told.push('set ' + next), draw: (scene, camera, seconds) => told.push('draw ' + [scene.name, camera.name, seconds]), dispose: () => told.push('gone') };
   };
   const screen = createScreen({ canvas, backend: '${backend}', createPost });
   const scene = Object.assign(new Scene(), { name: 'scene' }), camera = Object.assign(new PerspectiveCamera(), { name: 'camera' });
-  const draw = () => screen.draw(scene, camera);
+  const draw = () => screen.draw(scene, camera, 0.5);
   // A filter that is set before the screen is ready counts too.
   screen.filter('first');
   draw();
@@ -96,7 +96,7 @@ for (const withoutWebGpu of [false, true]) {
   test(`pictures go through the effects while there is a filter${withoutWebGpu ? ', also without WebGPU' : ''}`, { timeout: 30_000 }, async () => {
     const report = await reportOf({ folder, script: FILTERED('webgpu', withoutWebGpu) });
     assert.ok(report && typeof report === 'object' && 'told' in report && 'backend' in report);
-    assert.deepEqual(report.told, ['made for first', 'draw scene,camera', 'set second', 'draw scene,camera', 'set third', 'draw scene,camera', 'gone']);
+    assert.deepEqual(report.told, ['made for first', 'draw scene,camera,0.5', 'set second', 'draw scene,camera,0.5', 'set third', 'draw scene,camera,0.5', 'gone']);
     if (withoutWebGpu) assert.equal(report.backend, 'webgl');
   });
 }

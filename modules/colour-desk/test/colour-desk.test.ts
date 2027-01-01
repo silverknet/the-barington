@@ -11,8 +11,8 @@ const rig = {
 };
 
 function setUp(clipsOf = rig) {
-  const filters: Filter[] = [], seen: { drawn: number; scene?: Scene; camera?: Camera } = { drawn: 0 }, texts: string[] = [];
-  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 1.5, stats: { drawCalls: 3, triangles: 9 }, resize() {}, filter(look: Filter) { filters.push(look); }, draw(scene: Scene, camera: Camera) { seen.drawn++; seen.scene = scene; seen.camera = camera; }, dispose() {} };
+  const filters: Filter[] = [], seen: { drawn: number; seconds: number; scene?: Scene; camera?: Camera } = { drawn: 0, seconds: 0 }, texts: string[] = [];
+  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 1.5, stats: { drawCalls: 3, triangles: 9 }, resize() {}, filter(look: Filter) { filters.push(look); }, draw(scene: Scene, camera: Camera, seconds: number) { seen.drawn++; seen.seconds += seconds; seen.scene = scene; seen.camera = camera; }, dispose() {} };
   const desk = createColourDesk({ screen, write: (text) => { texts.push(text); }, rig: clipsOf });
   const run = (frames: number) => { for (let i = 0; i < frames; i++) desk.frame(i * 20); };
   /** The teams of all knights in the latest picture. */
@@ -28,12 +28,13 @@ function setUp(clipsOf = rig) {
   return { desk, filters, seen, texts, run, teams };
 }
 
-test('draws once per frame, with the filter of the style', () => {
-  const { desk, filters, seen, texts, run } = setUp(), { palette, paintBox } = styles.meadow;
+test('draws once per frame, with the filter of the style, but everything in focus', () => {
+  const { desk, filters, seen, texts, run } = setUp(), { palette, paintBox, filter } = styles.meadow;
   run(60);
   assert.deepEqual(desk.mix, { palette, paintBox });
   assert.equal(seen.drawn, 60);
-  assert.deepEqual(filters, [styles.meadow.filter]);
+  assert.ok(Math.abs(seen.seconds - 1.2) < 0.05, `${seen.seconds} seconds passed in the picture`);
+  assert.deepEqual(filters, [{ ...filter, focus: { ...filter.focus, blur: 0 } }]);
   assert.ok(texts.length > 0);
 });
 

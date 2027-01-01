@@ -31,9 +31,9 @@ test('the ground can be painted', () => {
 
 test('the picture can be filtered', () => {
   for (const { filter: { colours, colours: { curves: { all, red, green, blue } }, glow, occlusion, focus, lens } } of Object.values(styles)) {
-    for (const share of [colours.strength, glow.strength, glow.size, occlusion.strength, focus.blur, focus.depth, ...Object.values(lens)]) assert.ok(share >= 0 && share <= 1);
+    for (const share of [colours.strength, glow.strength, glow.size, occlusion.strength, focus.blur, focus.depth, focus.swing, focus.sparkle, ...Object.values(lens)]) assert.ok(share >= 0 && share <= 1);
     for (const value of [colours.temperature, colours.gamma, occlusion.radius]) assert.ok(value > 0);
-    for (const value of [colours.vividness, glow.threshold]) assert.ok(value >= 0);
+    for (const value of [colours.vividness, glow.threshold, focus.seconds]) assert.ok(value >= 0);
     for (const points of [all, red, green, blue]) for (const [i, [x, y]] of points.entries()) {
       assert.ok(y >= 0 && y <= 1 && x <= 1);
       assert.ok(x >= (points[i - 1]?.[0] ?? 0), 'points go from left to right');

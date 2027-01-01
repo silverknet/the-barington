@@ -91,7 +91,7 @@ export function createBattle({ screen, write, rig, unitCount, surface, tuning }:
       particles.step(clock.seconds);
       stage.moveCamera();
       figures.update({ between: clock.between, camera: stage.camera, height: surface?.clientHeight ?? USUAL_HEIGHT });
-      stage.draw();
+      stage.draw(clock.seconds);
       const { drawCalls, triangles } = screen.stats;
       hud.record({ frameMs: clock.frameMs, workMs: performance.now() - start, units: standing[0] + standing[1], drawCalls, triangles });
     },

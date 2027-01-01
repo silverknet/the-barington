@@ -35,7 +35,8 @@ export function createColourDesk({ screen, write, rig, surface, mixing }: Colour
   const figures = createFigures({ units: units.view, places: crowd.view, poses, teams, palette, paintBox, light, rig, materials });
   const stage = createStage({ screen, palette, light, reach: REACH, ...(surface && { surface }) }), meadow = createMeadow({ palette, painting });
   const clock = createClock({ stepSeconds: STEP }), hud = createHud({ write });
-  screen.filter(style.filter);
+  // Colours are judged on all knights at once, so nothing is out of focus.
+  screen.filter({ ...style.filter, focus: { ...style.filter.focus, blur: 0 } });
   stage.add(meadow.object);
   stage.add(figures.object);
   stage.addShadows(figures.shadows);
@@ -65,7 +66,7 @@ export function createColourDesk({ screen, write, rig, surface, mixing }: Colour
       clock.tick(now);
       stage.moveCamera();
       figures.update({ between: 1, camera: stage.camera, height: surface?.clientHeight ?? 900 });
-      stage.draw();
+      stage.draw(clock.seconds);
       const { drawCalls, triangles } = screen.stats;
       hud.record({ frameMs: clock.frameMs, workMs: performance.now() - start, units: capacity, drawCalls, triangles });
     },

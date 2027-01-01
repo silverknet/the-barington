@@ -23,6 +23,7 @@ export interface Stage {
   addShadows(object: Object3D): void;
   /** Follows the player's hand and the shape of the screen. Call before anything that looks at the camera. */
   moveCamera(): void;
-  draw(): void;
+  /** Takes the seconds since the previous picture, for effects that need time. */
+  draw(seconds: number): void;
   dispose(): void;
 }
