@@ -4,7 +4,7 @@ import { Box3, Material, Mesh, type Object3D } from 'three';
 import { createMeadow } from '@barington/meadow';
 import budget from '../budget.json' with { type: 'json' };
 
-const palette = { sky: '#a0c0e0', ground: '#608040', sun: '#ffffff', shade: '#8090a0', teams: ['#ff0000', '#0000ff'] };
+const palette = { sky: '#a0c0e0', ground: '#608040', teams: ['#ff0000', '#0000ff'] };
 const painting = { earth: '#806040', strokes: 0.1, strokeLength: 4, bare: 0.1, spotSize: 6, softness: 0.3 };
 
 const meshesIn = (object: Object3D) => {

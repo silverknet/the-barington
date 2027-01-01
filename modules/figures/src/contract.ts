@@ -3,7 +3,7 @@ import type { PosesView } from '@barington/animator';
 import type { CrowdView } from '@barington/crowd';
 import type { Materials } from '@barington/materials';
 import type { Rig } from '@barington/rig';
-import type { Palette } from '@barington/style';
+import type { Light, Palette } from '@barington/style';
 import type { UnitsView } from '@barington/units';
 
 export interface FiguresDeps {
@@ -12,8 +12,10 @@ export interface FiguresDeps {
   readonly poses: PosesView;
   /** Team by unit number. */
   readonly teams: ArrayLike<number>;
-  /** The colours of the teams, and of the sky and ground that metal reflects. */
+  /** The colours of the teams, and of the ground that metal reflects. */
   readonly palette: Palette;
+  /** What metal reflects from above. The light in the scene itself is not made here. */
+  readonly light: Light;
   readonly rig: Rig;
   readonly materials: Materials;
 }
@@ -43,6 +45,8 @@ export interface Figures {
   step(dt: number): void;
   /** Prepares the next frame. */
   update(command: UpdateCommand): void;
+  /** Metal reflects another light from the next draw on. */
+  shine(light: Light): void;
   readonly shown: FiguresCount;
   dispose(): void;
 }

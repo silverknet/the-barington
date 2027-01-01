@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DirectionalLight, Group, Vector3, type Camera, type Scene } from 'three';
+import { DirectionalLight, Group, HemisphereLight, Vector3, type Camera, type Scene } from 'three';
 import { createStage } from '@barington/stage';
 
-const palette = { sky: '#a0c0e0', ground: '#608040', sun: '#ffffff', shade: '#8090a0', teams: ['#ff0000', '#0000ff'] };
+const palette = { sky: '#a0c0e0', ground: '#608040', teams: ['#ff0000', '#0000ff'] };
+const light = { sun: '#ffeedd', sunStrength: 3, above: '#4060ff', below: '#806020', ambientStrength: 1.5 };
 
 function setUp(reach: number, aspect = 2) {
   const drawn: { scene: Scene; camera: Camera }[] = [];
   const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect, stats: { drawCalls: 0, triangles: 0 }, resize() {}, filter() {}, draw(scene: Scene, camera: Camera) { drawn.push({ scene, camera }); }, dispose() {} };
-  return { stage: createStage({ screen, palette, reach }), drawn, screen };
+  return { stage: createStage({ screen, palette, light, reach }), drawn, screen };
 }
 
 test('draws what was added, seen through its own camera', () => {
@@ -20,6 +21,19 @@ test('draws what was added, seen through its own camera', () => {
   assert.equal(drawn.length, 1);
   assert.ok(drawn[0]?.scene.children.includes(object));
   assert.equal(drawn[0]?.camera, stage.camera);
+});
+
+test('the sun and the ambient light have their colours and strengths, and can change', () => {
+  const { stage, drawn } = setUp(20), other = { sun: '#112233', sunStrength: 0.5, above: '#00ff00', below: '#ff0000', ambientStrength: 0 };
+  const look = () => {
+    stage.draw();
+    const all = drawn.at(-1)?.scene.children ?? [], sun = all.find((child) => child instanceof DirectionalLight), ambient = all.find((child) => child instanceof HemisphereLight);
+    assert.ok(sun instanceof DirectionalLight && ambient instanceof HemisphereLight);
+    return { sun: `#${sun.color.getHexString()}`, sunStrength: sun.intensity, above: `#${ambient.color.getHexString()}`, below: `#${ambient.groundColor.getHexString()}`, ambientStrength: ambient.intensity };
+  };
+  assert.deepEqual(look(), light);
+  stage.shine(other);
+  assert.deepEqual(look(), other);
 });
 
 test('the first view shows the whole action', () => {

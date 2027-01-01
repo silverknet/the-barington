@@ -2,10 +2,19 @@
 export interface Palette {
   readonly sky: string;
   readonly ground: string;
-  readonly sun: string;
-  readonly shade: string;
   /** Tints whole units, one colour per team. */
   readonly teams: readonly string[];
+}
+
+/** The light that falls on everything. Colours are written as #rrggbb. */
+export interface Light {
+  /** The sun casts the shadows. A strength of 3 is a clear day. */
+  readonly sun: string;
+  readonly sunStrength: number;
+  /** Light from all sides, which is all that shadows get: what comes from above, what comes back from the ground, and the strength of both. */
+  readonly above: string;
+  readonly below: string;
+  readonly ambientStrength: number;
 }
 
 /** How the ground is painted. Its main colour is in the palette. */
@@ -112,6 +121,7 @@ export interface Filter {
 /** Everything that decides how a game looks. */
 export interface Style {
   readonly palette: Palette;
+  readonly light: Light;
   readonly painting: Painting;
   readonly filter: Filter;
 }

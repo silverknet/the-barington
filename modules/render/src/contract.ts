@@ -1,6 +1,6 @@
 import type { PositionsView } from '@barington/movement';
 import type { Screen } from '@barington/screen';
-import type { Palette } from '@barington/style';
+import type { Light, Palette } from '@barington/style';
 import type { UnitsView } from '@barington/units';
 
 export interface RenderDeps {
@@ -8,6 +8,7 @@ export interface RenderDeps {
   readonly positions: PositionsView;
   readonly screen: Screen;
   readonly palette: Palette;
+  readonly light: Light;
 }
 
 /** Builds the scene and shows every living unit. */

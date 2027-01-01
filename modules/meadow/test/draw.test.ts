@@ -13,7 +13,7 @@ const PAGE = (forceWebGL: boolean) => `
   await renderer.init();
   renderer.setSize(240, 240, false);
   const copy = Object.assign(document.createElement('canvas'), { width: 240, height: 240 }).getContext('2d', { willReadFrequently: true });
-  const palette = { sky: '#a0c0e0', ground: '#609040', sun: '#ffffff', shade: '#8090a0', teams: [] };
+  const palette = { sky: '#a0c0e0', ground: '#609040', teams: [] };
   const plain = { earth: '#906040', strokes: 0, strokeLength: 4, bare: 0, spotSize: 6, softness: 0.3 };
   const meadow = createMeadow({ palette, painting: plain });
   const scene = new Scene();

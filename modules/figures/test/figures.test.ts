@@ -16,7 +16,7 @@ function setUp(distances: readonly number[]) {
   const alive = new Uint8Array(count).fill(1), zeros = new Float32Array(count);
   const x = new Float32Array(count), z = Float32Array.from(distances, (distance) => -distance);
   const facingX = new Float32Array(count), facingZ = new Float32Array(count).fill(1), from = new Float32Array(count), to = new Float32Array(count), mix = new Float32Array(count), teams = new Uint8Array(count);
-  const figures = createFigures({ units: { end: count, alive }, places: { x, z, facingX, facingZ, speed: zeros, ahead: zeros }, poses: { from, to, mix }, teams, palette: { sky: '#a0c0e0', ground: '#608040', sun: '#ffffff', shade: '#8090a0', teams: ['#ff0000', '#0000ff'] }, rig, materials });
+  const figures = createFigures({ units: { end: count, alive }, places: { x, z, facingX, facingZ, speed: zeros, ahead: zeros }, poses: { from, to, mix }, teams, palette: { sky: '#a0c0e0', ground: '#608040', teams: ['#ff0000', '#0000ff'] }, light: { sun: '#ffffff', sunStrength: 3, above: '#a0c0e0', below: '#8090a0', ambientStrength: 1.7 }, rig, materials });
   const camera = new PerspectiveCamera(40, 1.5, 0.1, 1000);
   camera.position.y = 1;
   camera.updateMatrixWorld();
