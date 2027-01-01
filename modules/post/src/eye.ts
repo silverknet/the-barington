@@ -11,6 +11,8 @@ export function createEye(depth: DepthTexture) {
   return {
     /** Metres to the side and up at a distance of one metre, at the edges of the picture. */
     slope,
+    /** Metres to where the camera sees no more. Just before it, so that the sky lies beyond. */
+    horizon: top.div(shift.add(1)).mul(0.999),
     /** Metres from the camera. */
     distanceAt: (place: Node<'vec2'>) => top.div(texture(depth, place.clamp(EDGE, 1 - EDGE)).level(int(0)).r.add(shift)),
 

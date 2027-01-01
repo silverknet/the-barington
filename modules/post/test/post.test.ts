@@ -328,7 +328,7 @@ const LONG_LENS = `
 const FIELD = `
   // A field seen from above: the higher in the picture, the further away. Every row of stripes looks just as wide.
   resize(960, 480);
-  for (const y of [-4, 0, 4]) { const away = 10 / (1 - y / 10), scale = away / 10; for (let i = -8; i < 8; i++) box([i * 0.3 * scale, y * scale, 10 - away], [0.15 * scale, scale, 0.01], 1); }
+  for (const y of [-4, 0, 4]) { const away = 10 / (1 - y / 10), scale = away / 10; box([0, y * scale, 9.95 - away], [6 * scale, scale, 0.01], 0); for (let i = -8; i < 8; i++) box([i * 0.3 * scale, y * scale, 10 - away], [0.15 * scale, scale, 0.01], 1); }
   const look = () => { for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1, depth: 0 } }, 1); return [4, 0, -4].map((y) => spread(row(-1.2, 1.2, y))); };
   const [above, middle, below] = look();
   // Something near reaches into the middle from below, and then fills most of it. The stripes beside it show what the lens does.
