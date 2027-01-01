@@ -16,6 +16,7 @@
 - [now](docs/now.md): current milestone and open decisions
 - [stack](docs/stack.md): tools and why
 - How to program: `.claude/rules/`, loaded automatically for the files being worked on
+- Agents talk at the Round Table, in `/Users/martin/Documents/GitHub/the-barington/.channel`, local only. Read its README when you start.
 
 **Improve how we work.** Better structure and methods are always encouraged as we learn more. Raise the idea with Martin before changing anything.
 
