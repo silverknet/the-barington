@@ -22,8 +22,8 @@ function setUp(unitCount: number, clipsOf = rig) {
   const standing = () => Number(/([\d,]+) units/.exec(texts.at(-1) ?? '')?.[1]?.replace(',', ''));
   /** Knights in the latest picture, or among the things that only cast shadows, and every number that differs per knight. */
   const figures = (onlyShadows = false) => listsOf((geometry, hidden) => isKnight(geometry) && hidden === onlyShadows);
-  /** The same for everything that is not a knight: blood and sparks. */
-  const particles = () => listsOf((geometry) => !isKnight(geometry));
+  /** The same for blood and sparks, which are squares. */
+  const particles = () => listsOf(({ attributes }) => attributes['position']?.count === 4);
   const isKnight = ({ attributes }: InstancedBufferGeometry) => attributes['position']?.count === shape.bones.length;
   const listsOf = (counts: (geometry: InstancedBufferGeometry, hidden: boolean) => boolean) => {
     let count = 0;
@@ -124,6 +124,20 @@ test('frees everything that it drew', () => {
   assert.ok(waiting.size > 2);
   battle.dispose();
   assert.equal(waiting.size, 0);
+});
+
+test('there is a floor under everybody, far beyond the armies', () => {
+  const { calls, run } = setUp(200);
+  run(0.1);
+  const floors: number[] = [];
+  calls.scene?.traverse((part) => {
+    if (!(part instanceof Mesh) || part.geometry instanceof InstancedBufferGeometry) return;
+    part.geometry.computeBoundingBox();
+    const { min, max } = part.geometry.boundingBox ?? {};
+    if (min && max && min.y === 0 && max.y === 0) floors.push(Math.min(-min.x, -min.z, max.x, max.z));
+  });
+  assert.equal(floors.length, 1);
+  assert.ok((floors[0] ?? NaN) > 500, `${floors[0]} metres`);
 });
 
 test('the picture follows the shape of the window', () => {

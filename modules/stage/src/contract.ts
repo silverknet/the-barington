@@ -11,7 +11,7 @@ export interface StageDeps {
   readonly reach: number;
 }
 
-/** The ground, the light and the camera. */
+/** The light and the camera. */
 export interface Stage {
   readonly camera: PerspectiveCamera;
   add(object: Object3D): void;
