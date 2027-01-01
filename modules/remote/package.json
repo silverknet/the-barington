@@ -1,0 +1,8 @@
+{
+  "name": "@barington/remote",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/browser-test": "*", "@barington/elements": "*", "@barington/orbit": "*", "@barington/poser": "*" }
+}

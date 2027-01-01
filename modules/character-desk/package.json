@@ -1,0 +1,8 @@
+{
+  "name": "@barington/character-desk",
+  "private": true,
+  "type": "module",
+  "kind": "app",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/clock": "*", "@barington/figures": "*", "@barington/hud": "*", "@barington/materials": "*", "@barington/meadow": "*", "@barington/orbit": "*", "@barington/poser": "*", "@barington/remote": "*", "@barington/rig": "*", "@barington/screen": "*", "@barington/stage": "*", "@barington/style": "*", "three": "0.188.0", "@types/three": "0.188.0" }
+}

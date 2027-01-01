@@ -1,0 +1,8 @@
+{
+  "name": "@barington/poser",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/animator": "*", "@barington/rig": "*" }
+}

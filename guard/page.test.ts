@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createServer } from 'vite';
@@ -136,6 +136,44 @@ test('the colour desk repaints the knights and the ground while it runs', { time
       await choose('team 1', '#20d0d0');
       const team = await look();
       assert.ok(grown(steel[2], team[2]), `a turquoise team: ${steel.join()} became ${team.join()}`);
+      assert.deepEqual(errors, []);
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test('the character desk shows a new build while it runs, and survives a broken one', { timeout: 60_000 }, async () => {
+  const server = await createServer({ root, logLevel: 'silent', server: { port: 0 } });
+  await server.listen();
+  try {
+    await withPage({ url: 'about:blank', visible: false, uncapped: false }, async (page) => {
+      const errors: string[] = [], model = readFileSync(join(root, 'public/gen/knight.glb'));
+      page.on('pageerror', (error) => errors.push(error.message));
+      let build = 'first', body = model;
+      await page.route('**/gen/recipes.json', (route) => route.fulfill({ json: { knight: build } }));
+      await page.route('**/gen/knight.glb*', (route) => route.fulfill({ body }));
+      const says = (text: string) => page.waitForFunction(`document.querySelector('pre').textContent.includes(${JSON.stringify(text)})`, undefined, { timeout: 30_000 }).catch(async () => assert.fail(`never said "${text}", but: ${await page.locator('pre').innerText()} ${errors.join()}`));
+      const picture = async () => { await page.waitForTimeout(1500); return (await page.locator('canvas').screenshot()).toString('base64'); };
+      await page.goto(`${server.resolvedUrls?.local[0]}character.html?movement=swing&moment=0.5&pace=0&turn=30`);
+      await says('near');
+      const first = await picture();
+      assert.equal(await picture(), first, 'the picture should stand still');
+      // The same knight without his first 300 triangles.
+      const length = model.readUInt32LE(12), facts = JSON.parse(model.toString('utf8', 20, 20 + length));
+      const { bufferView, byteOffset = 0 } = facts.accessors[facts.meshes.find(({ name }: { readonly name: string }) => name === 'near').primitives[0].indices];
+      [build, body] = ['second', Buffer.from(model)];
+      body.fill(0, 28 + length + (facts.bufferViews[bufferView].byteOffset ?? 0) + byteOffset, 28 + length + (facts.bufferViews[bufferView].byteOffset ?? 0) + byteOffset + 1800);
+      await page.waitForFunction(`!document.querySelector('button[title^="Compare"]').disabled`, undefined, { timeout: 30_000 });
+      const second = await picture();
+      assert.notEqual(second, first);
+      assert.match(page.url(), /movement=swing&moment=0.5&pace=0&turn=30/);
+      await page.keyboard.press('b');
+      assert.equal(await picture(), first, 'before is not what it was');
+      await page.keyboard.press('b');
+      [build, body] = ['third', Buffer.from('half a file')];
+      await says('could not be loaded');
+      assert.equal(await picture(), second);
       assert.deepEqual(errors, []);
     });
   } finally {

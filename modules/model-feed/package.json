@@ -1,0 +1,7 @@
+{
+  "name": "@barington/model-feed",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" }
+}
