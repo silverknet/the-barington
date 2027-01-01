@@ -16,8 +16,6 @@ const USUAL_SLOPE = 0.3153;
 const NONE = 0.02;
 /** Rings of places that look for blur that comes from elsewhere: how far away, as a share of the widest blur, and how many places. */
 const PROBES: readonly (readonly [number, number])[] = Object.freeze([[0.95, 8], [0.6, 5], [0.3, 3]] as const);
-/** A pixel knows enough about the blur around it once it found a share of one divided by this. */
-const ENOUGH = 50;
 /** From this blur on, in pixels of the small picture, only that one counts. */
 const WIDE = 1.25;
 /** How soft the rim of a disc is, in pixels of the small picture. */
@@ -106,7 +104,7 @@ export function createFocus(renderer: WebGPURenderer, eye: Eye, light: Texture) 
       });
       const cover = front.a.min(1).mul(bigness(reach.mul(times)));
       ahead.assign(front.div(front.a.max(1e-5)).mul(cover));
-      behind.assign(back.div(back.a.max(1e-5)).mul(max(knows, back.a.mul(ENOUGH).min(1))));
+      behind.assign(back.div(back.a.max(1e-5)).mul(knows));
     });
     behind.mulAssign(own.greaterThan(WIDE).select(2, 1));
     return ahead;

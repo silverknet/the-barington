@@ -214,7 +214,7 @@ const DISCS = (high: number) => `
     sparkles: check(sparkling > middles[7] * 1.5, sparkling, middles[7]),
     keepsLessBlurredLight: check(Math.abs(small / smallExpected - 1) < 0.35, small, smallExpected),
     nearSpills: check(isSlope(overBlurred), ...overBlurred.map((value) => value.toFixed(2))), nearSpillsOverSharp: check(isSlope(overSharp), ...overSharp.map((value) => value.toFixed(2))),
-    nearDarkens: check(darkening[0] > 0.7 && darkening.at(-1) < 0.04 && darkening.every((value, i) => !i || value < darkening[i - 1] + 0.01), ...darkening.map((value) => value.toFixed(2))),
+    nearDarkens: check(darkening[0] > 0.7 && darkening[Math.round(darkening.length * 0.35)] < 0.7 && darkening.at(-1) < 0.04 && darkening.every((value, i) => !i || value < darkening[i - 1] + 0.01), ...darkening.map((value) => value.toFixed(2))),
   });
 `;
 
