@@ -325,6 +325,20 @@ const LONG_LENS = `
   report({ middle: check(Math.min(wide[0], long[0]) > 245, wide[0], long[0]), blurred: check(Math.max(wide[1], wide[2]) < 235, ...wide), alike: check(Math.abs(wide[1] - long[1]) < 45 && Math.abs(wide[2] - long[2]) < 45, ...wide, ...long) });
 `;
 
+const FIELD = `
+  // A field seen from above: the higher in the picture, the further away. Every row of stripes looks just as wide.
+  resize(960, 480);
+  for (const y of [-4, 0, 4]) { const away = 10 / (1 - y / 10), scale = away / 10; for (let i = -8; i < 8; i++) box([i * 0.3 * scale, y * scale, 10 - away], [0.15 * scale, scale, 0.01], 1); }
+  const look = () => { for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1, depth: 0 } }, 1); return [4, 0, -4].map((y) => spread(row(-1.2, 1.2, y))); };
+  const [above, middle, below] = look();
+  // Something near reaches into the middle from below, and then fills most of it. The stripes beside it show what the lens does.
+  const near = box([0, -0.18, 4], [1, 0.24, 0.01], 0.3), beside = () => (look(), spread(row(1.3, 2.3)));
+  const touched = beside();
+  near.scale.y = 2;
+  const filled = beside();
+  report({ sharpMiddle: check(middle > 245, middle), blurred: check(Math.max(above, below) < 200, above, below), alike: check(Math.abs(above - below) <= 20, above, below), staysOnTheField: check(touched > 245, touched), takesWhatFillsTheMiddle: check(filled < 200, filled) });
+`;
+
 const LENS = `
   box([0, 0, -1], [60, 60, 0.01], 0.2);
   box([10, 0, 0], [1, 4, 0.01], 0.6);
@@ -423,6 +437,10 @@ for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true
 
   test(`a longer lens keeps about the same metres sharp, with ${name}`, { timeout: 30_000 }, async () => {
     assert.deepEqual(await see(LONG_LENS), { middle: true, blurred: true, alike: true });
+  });
+
+  test(`a field seen from above is sharp in the middle and equally blurred above and below it, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(FIELD), { sharpMiddle: true, blurred: true, alike: true, staysOnTheField: true, takesWhatFillsTheMiddle: true });
   });
 
   test(`a lens darkens corners, splits colours, sharpens lines and has grain, with ${name}`, { timeout: 30_000 }, async () => {
