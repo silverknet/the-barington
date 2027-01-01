@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createServer } from 'vite';
@@ -21,9 +22,32 @@ async function read(path: string, options: Pick<BrowserOptions, 'withoutWebGpu'>
   }
 }
 
+test('the start page lists every other page by its name, and its links work', { timeout: 60_000 }, async () => {
+  const pages = readdirSync(root).filter((file) => file.endsWith('.html') && file !== 'index.html').sort();
+  const server = await createServer({ root, logLevel: 'silent', server: { port: 0 } });
+  await server.listen();
+  try {
+    await withPage({ url: server.resolvedUrls?.local[0] ?? '', visible: false, uncapped: false }, async (page, errors) => {
+      await page.waitForSelector('h2 a', { timeout: 30_000 }).catch(() => assert.fail(errors.join('\n') || 'no links appeared'));
+      const names = page.locator('h2 a'), links = page.locator('a');
+      const files = new Set<string>(), titles: string[] = [];
+      for (const link of await links.all()) files.add(new URL(await link.getAttribute('href') ?? '', page.url()).pathname.slice(1));
+      for (const name of await names.all()) titles.push((await name.innerText()).trim());
+      assert.deepEqual([...files].sort(), pages);
+      assert.equal(new Set(titles).size, pages.length);
+      assert.ok(titles.every((title) => title && !title.endsWith('.html')), `a page has no title: ${titles.join(', ')}`);
+      await page.getByRole('link', { name: '2,000 knights' }).click();
+      await page.waitForURL('**/battle.html?units=2000');
+      assert.deepEqual(errors, []);
+    });
+  } finally {
+    await server.close();
+  }
+});
+
 for (const backend of ['webgl', 'webgpu']) {
   test(`the page runs with 2,000 units on ${backend}`, { timeout: 60_000 }, async () => {
-    const { text, errors } = await read(`?backend=${backend}`, {});
+    const { text, errors } = await read(`units.html?backend=${backend}`, {});
     assert.deepEqual(errors, []);
     assert.match(text, /2,000 units/);
   });
