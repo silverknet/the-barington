@@ -19,13 +19,14 @@
   <script type="module">
     import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
     import { createBattle } from '@barington/battle';
+    import { createPost } from '@barington/post';
     import { bakeRig } from '@barington/rig';
     import { createScreen } from '@barington/screen';
 
     const options = new URLSearchParams(location.search);
     const hud = document.querySelector('pre');
     const canvas = document.querySelector('canvas');
-    const screen = createScreen({ canvas, backend: 'webgpu' });
+    const screen = createScreen({ canvas, backend: 'webgpu', createPost });
     const resize = () => screen.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
     addEventListener('resize', resize);
     resize();

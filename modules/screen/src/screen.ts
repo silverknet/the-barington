@@ -1,21 +1,16 @@
-import { WebGLRenderer, type Camera, type Scene } from 'three';
+import { WebGLRenderer } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
+import type { Post } from '@barington/post';
 import type { Filter } from '@barington/style';
 import type { Backend, Screen, ScreenDeps } from './contract.ts';
 
-interface PictureFilter {
-  set(look: Filter): void;
-  draw(scene: Scene, camera: Camera): void;
-  dispose(): void;
-}
-
-export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
+export function createScreen({ canvas, backend: wanted, createPost }: ScreenDeps): Screen {
   const stats = { drawCalls: 0, triangles: 0 };
   const size = { width: 1, height: 1, pixelRatio: 1 };
   let renderer: WebGLRenderer | WebGPURenderer | undefined;
   let backend: Backend = 'webgl';
   let disposed = false;
-  let look: Filter | undefined, filter: PictureFilter | undefined, makeFilter: ((scene: Scene, camera: Camera) => PictureFilter) | undefined;
+  let look: Filter | undefined, post: Post | undefined, makePost: ((filter: Filter) => Post) | undefined;
 
   const applySize = () => {
     renderer?.setPixelRatio(size.pixelRatio);
@@ -24,9 +19,9 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
 
   /** Loaded only when asked for, so WebGL players do not download it. */
   const startWebGpu = async (): Promise<WebGPURenderer> => {
-    const { createFilter, createWebGpu } = await import('./webgpu.ts');
+    const { createWebGpu } = await import('./webgpu.ts');
     const made = await createWebGpu(canvas);
-    makeFilter = (scene, camera) => createFilter(made, scene, camera);
+    if (createPost) makePost = (filter) => createPost({ renderer: made, filter });
     return made;
   };
 
@@ -56,17 +51,14 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
 
     filter(wanted) {
       look = wanted;
-      if (wanted) filter?.set(wanted);
+      if (wanted) post?.set(wanted);
     },
 
     draw(scene, camera) {
       if (!renderer) return;
       renderer.info.reset();
-      if (look && !filter && makeFilter) {
-        filter = makeFilter(scene, camera);
-        filter.set(look);
-      }
-      if (look && filter) filter.draw(scene, camera);
+      if (look && makePost) post ??= makePost(look);
+      if (look && post) post.draw(scene, camera);
       else renderer.render(scene, camera);
       const { render } = renderer.info;
       stats.drawCalls = 'drawCalls' in render ? render.drawCalls : render.calls;
@@ -75,7 +67,7 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
 
     dispose() {
       disposed = true;
-      filter?.dispose();
+      post?.dispose();
       renderer?.dispose();
       renderer = undefined;
     },

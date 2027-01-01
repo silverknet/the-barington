@@ -10,5 +10,14 @@ export const meadow: Style = {
     teams: ['#b8433a', '#3f6fae', '#d9a441', '#6b4e8f'],
   },
   painting: { earth: '#86704a', strokes: 0.16, strokeLength: 6, bare: 0.05, spotSize: 7, softness: 0.3 },
-  filter: { shadows: '#5a4fc0', lights: '#e6e0ff', strength: 0.5, vividness: 1.05 },
+  filter: {
+    colours: {
+      exposure: 0, temperature: 6500, tint: 0, shadows: '#5a4fc0', lights: '#e6e0ff', strength: 0.5, vividness: 1.05, look: 'none', view: 'standard', gamma: 1,
+      curves: { all: [], red: [], green: [], blue: [] },
+    },
+    glow: { strength: 0.15, size: 0.6, threshold: 0.9 },
+    occlusion: { strength: 0.7, radius: 0.8 },
+    focus: { blur: 0, depth: 0.25 },
+    lens: { sharpness: 0.3, fringe: 0, vignette: 0.2, grain: 0 },
+  },
 };

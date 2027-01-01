@@ -112,17 +112,19 @@ const GLOW = `
 
 const OCCLUSION = `
   // A wall, a post that touches it, and a board that floats far in front of it.
-  box([0, 0, -1], [60, 60, 2], 0.5);
-  box([-4, 0, 0.5], [1, 30, 1], 0.5);
-  box([6, 0, 5], [0.6, 30, 0.1], 0.5);
+  const wall = box([0, 0, -1], [60, 60, 2], 0.5), others = [box([-4, 0, 0.5], [1, 30, 1], 0.5), box([6, 0, 5], [0.6, 30, 0.1], 0.5)];
   draw();
   const open = at(1)[1];
   const shade = (occlusion) => { draw({ occlusion }); return { corner: at(-3.3)[1], further: at(-2.4)[1], open: at(1)[1], beside: at(7.3)[1], noise: spread(row(0, 2)) }; };
   const normal = shade({ strength: 1, radius: 1 }), half = shade({ strength: 0.5, radius: 1 }), wide = shade({ strength: 1, radius: 3 });
+  scene.remove(...others);
+  wall.rotation.x = -1;
+  const slanted = shade({ strength: 1, radius: 1 });
   report({
     darkensCorners: check(normal.corner < open - 20, normal.corner, open), stronger: check(half.corner > normal.corner + 8, half.corner, normal.corner),
     leavesOpenPlaces: check(Math.abs(normal.open - open) <= 4 && normal.noise <= 4, normal.open, open, normal.noise),
     radiusReachesFurther: check(wide.further < normal.further - 8, wide.further, normal.further), noHaloes: check(normal.beside > open - 8, normal.beside, open),
+    leavesSlopes: check(Math.abs(slanted.open - open) <= 4 && slanted.noise <= 4, slanted.open, open, slanted.noise),
   });
 `;
 
@@ -210,7 +212,7 @@ for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true
   });
 
   test(`occlusion darkens corners and nothing else, with ${name}`, { timeout: 30_000 }, async () => {
-    assert.deepEqual(await see(OCCLUSION), { darkensCorners: true, stronger: true, leavesOpenPlaces: true, radiusReachesFurther: true, noHaloes: true });
+    assert.deepEqual(await see(OCCLUSION), { darkensCorners: true, stronger: true, leavesOpenPlaces: true, radiusReachesFurther: true, noHaloes: true, leavesSlopes: true });
   });
 
   test(`focus blurs what is nearer or further than the middle, with ${name}`, { timeout: 30_000 }, async () => {

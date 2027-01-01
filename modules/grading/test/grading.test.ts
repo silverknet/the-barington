@@ -21,7 +21,8 @@ const brightnessOf = ([r, g, b]: Rgb) => 0.2126 * lightOf(r) + 0.7152 * lightOf(
 const near = (one: Rgb, other: Rgb, margin: number) => one.every((value, i) => Math.abs(value - (other[i] ?? NaN)) <= margin);
 
 test('a stop of exposure doubles the light', () => {
-  for (const view of listViews()) assert.ok(near(grade({ ...PLAIN, view, exposure: 1 }, [0.1, 0.2, 0.05]), grade({ ...PLAIN, view }, [0.2, 0.4, 0.1]), 1e-6), view);
+  for (const view of listViews()) for (const [exposure, times] of [[1, 2], [2, 4], [-1, 0.5]] as const)
+    assert.ok(near(grade({ ...PLAIN, view, exposure }, [0.1, 0.2, 0.05]), grade({ ...PLAIN, view }, [0.1 * times, 0.2 * times, 0.05 * times]), 1e-6), `${view}, ${exposure}`);
 });
 
 test('temperature makes warmer or cooler, and tint greener or more magenta, equally bright', () => {
@@ -42,6 +43,8 @@ test('tints reach dark and light apart, also colours that have nothing of them, 
   const grass = grade({ ...tinted, lights: '#c0b0ff' }, [0.117, 0.352, 0]);
   assert.ok(grass[2] > 0.24, `blue is ${grass[2]}`);
   assert.ok(Math.abs(brightnessOf(grass) / (0.2126 * 0.117 + 0.7152 * 0.352) - 1) < 0.02);
+  const cape = grade(tinted, [0.3, 0.02, 0.02]);
+  assert.ok(Math.abs(brightnessOf(cape) / (0.2126 * 0.3 + 0.7874 * 0.02) - 1) < 0.02, `a red cape has brightness ${brightnessOf(cape)}`);
 });
 
 test('without strength, or with greys, tints change nothing', () => {
@@ -55,6 +58,12 @@ test('vividness goes from black and white to more than it was', () => {
   const [r, g, b] = grade({ ...PLAIN, vividness: 0 }, GRASS), [, vividG, vividB] = grade({ ...PLAIN, vividness: 1.3 }, GRASS), [, plainG, plainB] = grade(PLAIN, GRASS);
   assert.ok(Math.abs(r - g) < 1e-6 && Math.abs(g - b) < 1e-6);
   assert.ok(vividG - vividB > plainG - plainB + 0.03);
+});
+
+test('however vivid, a colour keeps a little of everything and its brightness', () => {
+  const cape = grade({ ...PLAIN, vividness: 2 }, [0.3, 0.02, 0.02]);
+  assert.ok(Math.min(...cape) > 0.005, `some of it is gone: ${cape.join(' ')}`);
+  assert.ok(Math.abs(brightnessOf(cape) / (0.2126 * 0.3 + 0.7874 * 0.02) - 1) < 0.02, `brightness is ${brightnessOf(cape)}`);
 });
 
 test('gamma brightens the middle, and leaves black and white', () => {
@@ -96,8 +105,8 @@ test('more light never looks darker, and everything stays between black and whit
 });
 
 /** Reads a colour from the table the way a graphics card does, by mixing the eight nearest. */
-function lookUp({ size, darkest, stops, values }: Table, light: Rgb): Rgb {
-  const at = light.map((value) => Math.min(size - 1, Math.max(0, Math.log2(Math.max(value, 1e-9) / darkest) / stops * (size - 1))));
+function lookUp({ size, soft, stops, values }: Table, light: Rgb): Rgb {
+  const at = light.map((value) => Math.min(size - 1, Math.log2(value / soft + 1) / stops * (size - 1)));
   const mixed = [0, 1, 2].map((part) => {
     let sum = 0;
     for (let corner = 0; corner < 8; corner++) {

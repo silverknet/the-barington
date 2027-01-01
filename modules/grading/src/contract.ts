@@ -8,12 +8,12 @@ export type Grade = (colours: Colours, light: Rgb) => Rgb;
 
 /**
  * Every colour worked out beforehand, so that all of this costs the graphics card one look into a table.
- * In each direction, step i stands for light of `darkest` times 2 to the power of `stops * i / (size - 1)`, but step 0 for none.
+ * In each direction, step i stands for light of `soft * (2 ** (stops * i / (size - 1)) - 1)`. So step 0 is black.
  */
 export interface Table {
   /** Steps in each direction: red first, then green, then blue. */
   readonly size: number;
-  readonly darkest: number;
+  readonly soft: number;
   readonly stops: number;
   /** Four numbers per colour: red, green, blue, and 1. */
   readonly values: ArrayLike<number>;

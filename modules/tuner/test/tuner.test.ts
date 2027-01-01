@@ -148,6 +148,10 @@ test('has curves that bend by their points', { timeout: 30_000 }, async () => {
     const stopped = latest();
     drag([stopped[1][0], 0.6], [0.25, 0.6]);
     take();
+    // The button was let go outside of the window, so the point stays where it is.
+    point('pointerdown', 0.25, 0.6);
+    graph().dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, buttons: 0, clientX: 0, clientY: 0 }));
+    const loose = take().length;
     press('Copy');
     first.dispose();
     const second = open(more), applied = latest();
@@ -158,9 +162,9 @@ test('has curves that bend by their points', { timeout: 30_000 }, async () => {
     second.dispose();
     const [key] = [...kept][0], nonsense = [];
     for (const bad of ['[[0,0],[2,1]]', '[[0.5,0],[0.1,1]]', '[[0,0]]', '[[0,"a"],[1,1]]', '7']) { kept.set(key, '{"Curve":' + bad + '}'); open(more).dispose(); nonsense.push(take().length); }
-    report({ added, bent, moved, ordered: stopped.length === 3 && stopped[1][0] < 1.001 && stopped[1][0] > 0.9, copied: copied[0].split('\\n').at(-1), applied, removed, two, nonsense });
+    report({ added, bent, moved, loose, ordered: stopped.length === 3 && stopped[1][0] < 1.001 && stopped[1][0] > 0.9, copied: copied[0].split('\\n').at(-1), applied, removed, two, nonsense });
   ` }), {
-    added: [[0, 0], [0.5, 0.8], [1, 1]], bent: true, moved: [[0, 0], [0.25, 0.6], [1, 1]], ordered: true, copied: 'Curve: 0,0 0.25,0.6 1,1',
+    added: [[0, 0], [0.5, 0.8], [1, 1]], bent: true, moved: [[0, 0], [0.25, 0.6], [1, 1]], loose: 0, ordered: true, copied: 'Curve: 0,0 0.25,0.6 1,1',
     applied: [[0, 0], [0.25, 0.6], [1, 1]], removed: [[0, 0], [1, 1]], two: [[0, 0], [1, 1]], nonsense: [0, 0, 0, 0, 0],
   });
 });
@@ -176,7 +180,9 @@ test('groups fold, and a double click on a name brings back its first value', { 
     move('Strokes', '1.5');
     move('Size', '2');
     take();
+    input('Strokes').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const onSlider = take();
     [...parent.querySelectorAll('label')].find((one) => one.textContent.includes('Strokes')).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    report({ before, after, reset: take(), others: Number(input('Size').value), remembered: [...kept.values()][0].includes('1.5') });
-  ` }), { before: [true, false], after: true, reset: [['Strokes', 0.25]], others: 2, remembered: false });
+    report({ before, after, onSlider, reset: take(), others: Number(input('Size').value), remembered: [...kept.values()][0].includes('1.5') });
+  ` }), { before: [true, false], after: true, onSlider: [], reset: [['Strokes', 0.25]], others: 2, remembered: false });
 });

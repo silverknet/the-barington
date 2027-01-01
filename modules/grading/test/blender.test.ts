@@ -30,17 +30,16 @@ const PLAIN: Colours = {
   curves: { all: [], red: [], green: [], blue: [] },
 };
 
-function compare(colours: Colours, wanted: readonly Rgb[], margin: number): void {
-  for (const [i, light] of LIGHT.entries()) {
-    const shown = grade(colours, light), goal = (wanted[i] ?? []).map((value) => value / 1000);
-    assert.ok(goal.every((value, part) => Math.abs(value - (shown[part] ?? NaN)) <= margin), `${light.join()} became ${shown.map((value) => value.toFixed(3)).join()}, in Blender ${goal.join()}`);
-  }
-}
+/** Every colour that differs more than the margin, and how. */
+const differences = (colours: Colours, wanted: readonly Rgb[], margin: number) => LIGHT.flatMap((light, i) => {
+  const shown = grade(colours, light), goal = (wanted[i] ?? [NaN, NaN, NaN]).map((value) => value / 1000);
+  return goal.every((value, part) => Math.abs(value - (shown[part] ?? NaN)) <= margin) ? [] : [`${light.join()} became ${shown.map((value) => value.toFixed(3)).join()}, in Blender ${goal.join()}`];
+});
 
 for (const view of ['standard', 'agx', 'filmic', 'aces', 'neutral'] as const)
-  test(`the ${view} view matches Blender`, () => compare({ ...PLAIN, view }, BLENDER[view], MARGIN[view]));
+  test(`the ${view} view matches Blender`, () => assert.deepEqual(differences({ ...PLAIN, view }, BLENDER[view], MARGIN[view]), []));
 
 for (const look of ['punchy', 'very high contrast', 'high contrast', 'medium high contrast', 'medium low contrast', 'low contrast', 'very low contrast'] as const)
-  test(`the look ${look} matches Blender`, () => compare({ ...PLAIN, view: 'agx', look }, BLENDER[look], 0.012));
+  test(`the look ${look} matches Blender`, () => assert.deepEqual(differences({ ...PLAIN, view: 'agx', look }, BLENDER[look], 0.012), []));
 
 test('every look was compared', () => assert.deepEqual(listLooks().filter((look) => !(look in BLENDER)), ['none']));
