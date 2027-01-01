@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { reportOf } from '@barington/browser-test';
+import { grade, type Rgb } from '@barington/grading';
+import type { Colours, Filter } from '@barington/style';
+import budget from '../budget.json' with { type: 'json' };
+
+const folder = `${import.meta.dirname}/..`;
+const PLAIN: Colours = {
+  exposure: 0, temperature: 6500, tint: 0, shadows: '#808080', lights: '#808080', strength: 0, vividness: 1, look: 'none', view: 'standard', gamma: 1,
+  curves: { all: [], red: [], green: [], blue: [] },
+};
+const OFF: Filter = {
+  colours: PLAIN, glow: { strength: 0, size: 0.5, threshold: 1 }, occlusion: { strength: 0, radius: 0.5 }, focus: { blur: 0, depth: 0.1 },
+  lens: { sharpness: 0, fringe: 0, vignette: 0, grain: 0 },
+};
+
+/** A picture of 240 by 120 pixels, and helpers to fill it and to look at it. At ten metres, a metre is ten pixels. */
+const SETUP = (forceWebGL: boolean) => `
+  import { BoxGeometry, Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
+  import { createPost } from '/src/index.ts';
+  const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL: ${forceWebGL} });
+  await renderer.init();
+  renderer.info.autoReset = false;
+  const WIDE = 240, HIGH = 120;
+  renderer.setSize(WIDE, HIGH, false);
+  const off = ${JSON.stringify(OFF)};
+  const scene = new Scene();
+  scene.background = new Color(0, 0, 0);
+  const camera = new PerspectiveCamera(Math.atan(0.6) * 360 / Math.PI, 2, 0.1, 500);
+  camera.position.z = 10;
+  /** A box that shines with this much light. Its middle and its sizes are in metres. */
+  const box = ([x, y, z], [wide, high, deep], light) => {
+    const one = new Mesh(new BoxGeometry(wide, high, deep), new MeshBasicMaterial({ color: new Color(...(Array.isArray(light) ? light : [light, light, light])), toneMapped: false }));
+    one.position.set(x, y, z);
+    scene.add(one);
+    return one;
+  };
+  const copy = Object.assign(document.createElement('canvas'), { width: WIDE, height: HIGH }).getContext('2d', { willReadFrequently: true });
+  const post = createPost({ renderer, filter: off });
+  let data, calls;
+  const draw = (change = {}) => {
+    post.set({ ...off, ...change });
+    renderer.info.reset();
+    post.draw(scene, camera);
+    calls = renderer.info.render.drawCalls;
+    copy.drawImage(canvas, 0, 0);
+    data = copy.getImageData(0, 0, WIDE, HIGH).data;
+  };
+  /** The colour this many metres from the middle, in the plane ten metres away. */
+  const at = (x, y = 0) => { const i = (Math.round(HIGH / 2 - y * 10) * WIDE + Math.round(WIDE / 2 + x * 10)) * 4; return [data[i], data[i + 1], data[i + 2]]; };
+  const spread = (list) => Math.max(...list) - Math.min(...list);
+  const row = (from, to, y = 0) => Array.from({ length: Math.round((to - from) * 10) }, (_, i) => at(from + i / 10, y)[1]);
+  /** True, or else the numbers that are wrong. */
+  const check = (fine, ...numbers) => fine || numbers.join(' ');
+`;
+
+const SHOWN: readonly Colours[] = [
+  PLAIN,
+  { ...PLAIN, exposure: 0.5, vividness: 1.3, view: 'agx', look: 'punchy' },
+  { ...PLAIN, temperature: 4800, tint: 20, shadows: '#4030c0', lights: '#ffd080', strength: 0.6, view: 'filmic', gamma: 1.2, curves: { all: [[0, 0.1], [0.5, 0.4], [1, 1]], red: [], green: [], blue: [[0, 0], [1, 0.8]] } },
+];
+const LIGHT: readonly Rgb[] = [[0, 0, 0], [0.02, 0.02, 0.02], [0.18, 0.18, 0.18], [0.16, 0.33, 0.06], [0.6, 0.06, 0.05], [0.05, 0.16, 0.5], [2, 1.5, 0.8]];
+
+const COLOURS = `
+  const light = ${JSON.stringify(LIGHT)};
+  light.forEach((one, i) => box([(i - 3) * 2, 0, 0], [1.6, 2, 0.01], one));
+  const wanted = ${JSON.stringify(SHOWN.map((colours) => LIGHT.map((light) => grade(colours, light).map((value) => Math.round(value * 255)))))};
+  const wrong = [];
+  ${JSON.stringify(SHOWN)}.forEach((colours, round) => {
+    draw({ colours });
+    light.forEach((_, i) => {
+      const seen = at((i - 3) * 2), goal = wanted[round][i];
+      if (seen.some((value, part) => Math.abs(value - goal[part]) > 4)) wrong.push('round ' + round + ': ' + seen + ' and not ' + goal);
+    });
+  });
+  report(wrong);
+`;
+
+const COSTS = `
+  box([0, 0, 0], [2, 2, 2], 3);
+  const costs = {}, count = (name, change) => { draw(change); costs[name] = calls - 1; };
+  const glow = { ...off.glow, strength: 0.5 }, occlusion = { ...off.occlusion, strength: 0.5 }, focus = { ...off.focus, blur: 0.5 };
+  count('off');
+  count('glow', { glow });
+  count('occlusion', { occlusion });
+  count('focus', { focus });
+  count('all', { glow, occlusion, focus, lens: { sharpness: 0.5, fringe: 0.5, vignette: 0.5, grain: 0.5 } });
+  count('offAgain');
+  report(costs);
+`;
+
+const GLOW = `
+  box([0, 0, 0], [2, 2, 0.01], 6);
+  box([-8, 0, 0], [2, 2, 0.01], 0.6);
+  const near = 1.6, far = 5;
+  draw();
+  const dark = at(near)[1];
+  draw({ glow: { strength: 0.3, size: 0.2, threshold: 1 } });
+  const small = [at(near)[1], at(far)[1]], dim = at(-8 - near)[1];
+  draw({ glow: { strength: 0.3, size: 1, threshold: 1 } });
+  const wide = [at(near)[1], at(far)[1]];
+  draw({ glow: { strength: 0.9, size: 0.2, threshold: 1 } });
+  const strong = at(near)[1];
+  draw({ glow: { strength: 0.9, size: 0.2, threshold: 0 } });
+  const all = at(-8 - near)[1];
+  report({
+    spillsOver: check(dark === 0 && small[0] > 20 && small[0] > small[1] + 10, dark, ...small), stronger: check(strong > small[0] + 15, strong, small[0]),
+    sizeReachesFurther: check(wide[1] > small[1] + 5, wide[1], small[1]), onlyBright: check(dim <= 2, dim), thresholdCounts: check(all > dim + 5, all, dim),
+  });
+`;
+
+const OCCLUSION = `
+  // A wall, a post that touches it, and a board that floats far in front of it.
+  box([0, 0, -1], [60, 60, 2], 0.5);
+  box([-4, 0, 0.5], [1, 30, 1], 0.5);
+  box([6, 0, 5], [0.6, 30, 0.1], 0.5);
+  draw();
+  const open = at(1)[1];
+  const shade = (occlusion) => { draw({ occlusion }); return { corner: at(-3.3)[1], further: at(-2.4)[1], open: at(1)[1], beside: at(7.3)[1], noise: spread(row(0, 2)) }; };
+  const normal = shade({ strength: 1, radius: 1 }), half = shade({ strength: 0.5, radius: 1 }), wide = shade({ strength: 1, radius: 3 });
+  report({
+    darkensCorners: check(normal.corner < open - 20, normal.corner, open), stronger: check(half.corner > normal.corner + 8, half.corner, normal.corner),
+    leavesOpenPlaces: check(Math.abs(normal.open - open) <= 4 && normal.noise <= 4, normal.open, open, normal.noise),
+    radiusReachesFurther: check(wide.further < normal.further - 8, wide.further, normal.further), noHaloes: check(normal.beside > open - 8, normal.beside, open),
+  });
+`;
+
+const FOCUS = `
+  // Stripes ten metres away in the middle, and the same stripes, looking just as wide, much further and much nearer.
+  const stripes = (x, z) => { const scale = (10 - z) / 10; for (let i = -5; i < 5; i++) box([(x + i * 0.6) * scale, 0, z], [0.3 * scale, 8 * scale, 0.01], 1); };
+  stripes(0, 0);
+  stripes(-8, -50);
+  stripes(8, 5);
+  const contrast = (x) => spread(row(x - 1.5, x + 1.5));
+  const settle = (focus) => { for (let i = 0; i < 40; i++) draw({ focus }); return [0, -8, 8].map(contrast); };
+  draw();
+  const before = [0, -8, 8].map(contrast), sharp = settle({ blur: 1, depth: 0.1 }), slight = settle({ blur: 0.15, depth: 0.1 });
+  // The middle is now what is far away, so that becomes sharp.
+  camera.position.x = -8 * 6;
+  const moved = settle({ blur: 1, depth: 0.1 })[0];
+  report({
+    middleStaysSharp: check(sharp[0] > before[0] * 0.95, sharp[0], before[0]), farIsBlurred: check(sharp[1] < before[1] * 0.4, sharp[1], before[1]), nearIsBlurred: check(sharp[2] < before[2] * 0.4, sharp[2], before[2]),
+    lessIsLess: check(slight[1] > sharp[1] + 30, slight[1], sharp[1]), followsTheMiddle: check(moved > before[0] * 0.9, moved, before[0]),
+  });
+`;
+
+const LENS = `
+  box([0, 0, -1], [60, 60, 0.01], 0.2);
+  box([10, 0, 0], [1, 4, 0.01], 0.6);
+  box([0, 0, 0], [0.12, 4, 0.01], 0.4);
+  const lens = (change) => { draw({ lens: { ...off.lens, ...change } }); };
+  const edges = () => row(9, 11).map((_, i) => at(9 + i / 10)).map(([r, , b]) => Math.abs(r - b));
+  draw();
+  const plain = { corner: at(-11.5, 5.5)[1], middle: at(3)[1], line: at(0)[1], edge: Math.max(...edges()), noise: spread(row(2, 6)) };
+  lens({ vignette: 1 });
+  const vignette = { corner: at(-11.5, 5.5)[1], middle: at(3)[1] };
+  lens({ fringe: 1 });
+  const fringe = { edge: Math.max(...edges()), middle: at(0)[0] - at(0)[2] };
+  lens({ sharpness: 1 });
+  const sharp = { line: at(0)[1], flat: at(3)[1] };
+  lens({ grain: 1 });
+  const first = row(2, 6), mean = first.reduce((sum, value) => sum + value, 0) / first.length;
+  lens({ grain: 1 });
+  const second = row(2, 6);
+  report({
+    vignetteDarkensCorners: check(vignette.corner < plain.corner * 0.75 && Math.abs(vignette.middle - plain.middle) < plain.middle * 0.1, vignette.corner, plain.corner, vignette.middle, plain.middle),
+    fringeAtTheSides: check(plain.edge <= 3 && fringe.edge > 15 && Math.abs(fringe.middle) <= 6, plain.edge, fringe.edge, fringe.middle),
+    sharperLines: check(sharp.line > plain.line + 4 && Math.abs(sharp.flat - plain.middle) <= 2, sharp.line, plain.line, sharp.flat, plain.middle),
+    grainIsFineAndMoves: check(plain.noise <= 2 && spread(first) > 8 && Math.abs(mean - plain.middle) < 3 && first.join() !== second.join(), plain.noise, spread(first), mean, plain.middle),
+  });
+`;
+
+const LIFE = `
+  box([0, 0, 0], [4, 4, 0.01], [0.6, 0.2, 0.1]);
+  box([5, 0, 0], [2, 2, 0.01], 4);
+  const everything = { glow: { ...off.glow, strength: 0.5 }, occlusion: { ...off.occlusion, strength: 1 }, focus: { ...off.focus, blur: 0.5 } };
+  renderer.render(scene, camera);
+  const before = { ...renderer.info.memory };
+  draw();
+  const plain = [...data].join();
+  draw(everything);
+  draw();
+  const again = [...data].join() === plain;
+  // A window that becomes wider shows the same scene, and nothing is stretched.
+  canvas.style.width = '480px';
+  renderer.setSize(480, HIGH, false);
+  camera.aspect = 4;
+  camera.updateProjectionMatrix();
+  draw(everything);
+  const wide = document.createElement('canvas');
+  Object.assign(wide, { width: 480, height: HIGH });
+  const view = wide.getContext('2d');
+  view.drawImage(canvas, 0, 0);
+  const inside = view.getImageData(240 + 17, 60, 1, 1).data[0], outside = view.getImageData(240 - 30, 60, 1, 1).data[0];
+  post.dispose();
+  const after = renderer.info.memory;
+  report({ again, resized: check(inside > 100 && outside < 60, inside, outside), freed: check(after.textures <= before.textures, before.textures, after.textures) });
+`;
+
+for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true]] as const) {
+  const see = (script: string) => reportOf({ folder, script: SETUP(forceWebGL) + script });
+
+  test(`shows the colours that grading works out, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(COLOURS), []);
+  });
+
+  test(`glow spills over from what is bright, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(GLOW), { spillsOver: true, stronger: true, sizeReachesFurther: true, onlyBright: true, thresholdCounts: true });
+  });
+
+  test(`occlusion darkens corners and nothing else, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(OCCLUSION), { darkensCorners: true, stronger: true, leavesOpenPlaces: true, radiusReachesFurther: true, noHaloes: true });
+  });
+
+  test(`focus blurs what is nearer or further than the middle, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(FOCUS), { middleStaysSharp: true, farIsBlurred: true, nearIsBlurred: true, lessIsLess: true, followsTheMiddle: true });
+  });
+
+  test(`a lens darkens corners, splits colours, sharpens lines and has grain, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(LENS), { vignetteDarkensCorners: true, fringeAtTheSides: true, sharperLines: true, grainIsFineAndMoves: true });
+  });
+
+  test(`effects can come and go, windows can change, and nothing is left behind, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(LIFE), { again: true, resized: true, freed: true });
+  });
+}
+
+test('an effect that is off costs nothing, and all of them together stay within budget', { timeout: 30_000 }, async () => {
+  const costs = await reportOf({ folder, script: SETUP(false) + COSTS }), { off, ...limits } = budget.passes;
+  assert.ok(costs && typeof costs === 'object');
+  const spent = new Map<string, unknown>(Object.entries(costs));
+  assert.deepEqual([spent.get('off'), spent.get('offAgain')], [off, off]);
+  for (const [name, limit] of Object.entries(limits)) assert.ok(Number(spent.get(name)) > off && Number(spent.get(name)) <= limit, `${name} takes ${String(spent.get(name))} passes, budget is ${limit}`);
+});

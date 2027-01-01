@@ -1,0 +1,8 @@
+{
+  "name": "@barington/grading",
+  "private": true,
+  "type": "module",
+  "kind": "library",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/style": "*" }
+}

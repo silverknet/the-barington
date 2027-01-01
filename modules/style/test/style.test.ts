@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { styles } from '@barington/style';
 
 test('every colour is written as #rrggbb', () => {
-  for (const { palette: { teams, ...rest }, painting: { earth }, filter: { shadows, lights } } of Object.values(styles))
+  for (const { palette: { teams, ...rest }, painting: { earth }, filter: { colours: { shadows, lights } } } of Object.values(styles))
     for (const colour of [...teams, ...Object.values(rest), earth, shadows, lights]) assert.match(String(colour), /^#[0-9a-f]{6}$/);
 });
 
@@ -14,9 +14,21 @@ test('there are at least two teams, and none share a colour', () => {
   }
 });
 
-test('the ground can be painted and the picture can be filtered', () => {
-  for (const { painting: { strokes, strokeLength, bare, spotSize, softness }, filter: { strength, vividness } } of Object.values(styles)) {
-    for (const share of [strokes, bare, softness, strength]) assert.ok(share >= 0 && share <= 1);
-    for (const value of [strokeLength, spotSize, vividness]) assert.ok(value > 0);
+test('the ground can be painted', () => {
+  for (const { painting: { strokes, strokeLength, bare, spotSize, softness } } of Object.values(styles)) {
+    for (const share of [strokes, bare, softness]) assert.ok(share >= 0 && share <= 1);
+    for (const value of [strokeLength, spotSize]) assert.ok(value > 0);
+  }
+});
+
+test('the picture can be filtered', () => {
+  for (const { filter: { colours, glow, occlusion, focus, lens } } of Object.values(styles)) {
+    for (const share of [colours.strength, glow.strength, glow.size, occlusion.strength, focus.blur, focus.depth, ...Object.values(lens)]) assert.ok(share >= 0 && share <= 1);
+    for (const value of [colours.temperature, colours.gamma, occlusion.radius]) assert.ok(value > 0);
+    for (const value of [colours.vividness, glow.threshold]) assert.ok(value >= 0);
+    for (const points of Object.values(colours.curves)) for (const [i, [x, y]] of points.entries()) {
+      assert.ok(y >= 0 && y <= 1 && x <= 1);
+      assert.ok(x >= (points[i - 1]?.[0] ?? 0), 'points go from left to right');
+    }
   }
 });

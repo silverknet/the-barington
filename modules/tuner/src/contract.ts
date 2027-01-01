@@ -1,3 +1,5 @@
+import type { CurvePoint } from '@barington/style';
+
 /** What every control has. */
 export interface Labelled {
   /** What the player reads. No two controls share one. */
@@ -30,9 +32,29 @@ export interface SwitchControl extends Labelled {
   readonly change: (value: boolean) => void;
 }
 
+/** A list to choose one from. */
+export interface ChoiceControl extends Labelled {
+  readonly kind: 'choice';
+  readonly value: string;
+  readonly options: readonly string[];
+  /** Called at every change. */
+  readonly change: (value: string) => void;
+}
+
+/** A curve to bend by its points. A click adds a point, a double click on one removes it. */
+export interface CurveControl extends Labelled {
+  readonly kind: 'curve';
+  /** At least two, from left to right. */
+  readonly value: readonly CurvePoint[];
+  /** Called at every change, also while a point moves. */
+  readonly change: (value: readonly CurvePoint[]) => void;
+}
+
 export interface ControlGroup {
   readonly title: string;
-  readonly controls: readonly (ColourControl | NumberControl | SwitchControl)[];
+  /** Starts closed, and opens with a click on its title. */
+  readonly folded?: boolean;
+  readonly controls: readonly (ColourControl | NumberControl | SwitchControl | ChoiceControl | CurveControl)[];
 }
 
 export interface TunerDeps {
@@ -45,7 +67,7 @@ export interface TunerDeps {
   readonly groups: readonly ControlGroup[];
 }
 
-/** A panel with colours and sliders, to find the right values by eye. Remembered choices are applied at once. */
+/** A panel with colours and sliders, to find the right values by eye. Remembered choices are applied at once, and a double click on a name brings its first value back. */
 export interface Tuner {
   dispose(): void;
 }

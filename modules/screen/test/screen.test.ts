@@ -51,68 +51,32 @@ const SHADOWS = (backend: string) => `
   report(await count(true) - await count(false));
 `;
 
-/** Three boxes, dark, middle and light grey, and a green one. Reports their colours through every filter, and what it costs. */
-const FILTERED = (withoutWebGpu: boolean) => `
+/** Draws with effects that only write down what they are asked to do. */
+const FILTERED = (backend: string, withoutWebGpu: boolean) => `
   ${withoutWebGpu ? "Object.defineProperty(navigator, 'gpu', { value: undefined });" : ''}
-  import { BoxGeometry, Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
+  import { PerspectiveCamera, Scene } from 'three';
   const { createScreen } = await import('/src/index.ts');
-  const screen = createScreen({ canvas, backend: 'webgpu' });
-  screen.resize(400, 100, 1);
-  const scene = new Scene();
-  scene.background = new Color('#000000');
-  ['#202020', '#808080', '#f0f0f0', '#209020'].forEach((color, i) => {
-    const box = new Mesh(new BoxGeometry(0.9, 0.9, 0.01), new MeshBasicMaterial({ color }));
-    box.position.x = i - 1.5;
-    scene.add(box);
-  });
-  const camera = new PerspectiveCamera(Math.atan(0.05) * 360 / Math.PI, 4, 0.1, 20);
-  camera.position.z = 10;
-  const copy = Object.assign(document.createElement('canvas'), { width: 400, height: 100 }).getContext('2d', { willReadFrequently: true });
-  const seen = () => {
-    screen.draw(scene, camera);
-    copy.drawImage(canvas, 0, 0);
-    return [50, 150, 250, 350].map((x) => [...copy.getImageData(x, 50, 1, 1).data.slice(0, 3)]);
+  const told = [];
+  const createPost = ({ renderer, filter }) => {
+    told.push('made for ' + filter + (renderer.isWebGPURenderer ? '' : ' without a renderer'));
+    return { set: (next) => told.push('set ' + next), draw: (...both) => told.push('draw ' + both.map(({ name }) => name)), dispose: () => told.push('gone') };
   };
-  const look = { shadows: '#4030c0', lights: '#ffd080', strength: 1, vividness: 1 };
+  const screen = createScreen({ canvas, backend: '${backend}', createPost });
+  const scene = Object.assign(new Scene(), { name: 'scene' }), camera = Object.assign(new PerspectiveCamera(), { name: 'camera' });
+  const draw = () => screen.draw(scene, camera);
   // A filter that is set before the screen is ready counts too.
-  screen.filter(look);
+  screen.filter('first');
+  draw();
   await screen.ready;
-  const tinted = seen(), calls = screen.stats.drawCalls;
-  screen.filter({ ...look, strength: 0 });
-  const plain = seen();
-  screen.filter({ ...look, shadows: '#909090', lights: '#505050' });
-  const grey = seen();
-  screen.filter({ ...look, strength: 0, vividness: 0 });
-  const pale = seen();
-  screen.filter({ ...look, strength: 0, vividness: 1.5 });
-  const vivid = seen();
+  draw();
+  screen.filter('second');
+  draw();
   screen.filter();
-  const off = seen();
-  screen.filter(look);
-  const again = seen();
-  // A green without any blue, as bright as grass in the sun, and a pale tint.
-  scene.children[3].material.color.set('#60a000');
-  // Behind a filter, three.js looks for changed materials once per frame of the browser.
-  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-  screen.filter({ ...look, lights: '#c0b0ff' });
-  const grass = seen()[3];
-
-  /** True, or else the colours that are wrong. */
-  const check = (fine, ...colours) => fine || colours.join(' ');
-  const same = (colours) => check(
-    [[32, 32, 32], [128, 128, 128], [240, 240, 240], [32, 144, 32]].every((wanted, i) => wanted.every((value, part) => Math.abs(value - colours[i][part]) <= 2)),
-    ...colours);
-  const brightness = (colour) => { const { r, g, b } = new Color(...colour.map((value) => value / 255)).convertSRGBToLinear(); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const natural = brightness([96, 160, 0]);
-  const [[dr, dg, db], , [lr, , lb]] = tinted, [r, g, b] = pale[3], [, more, less] = vivid[3];
-  report({
-    darkGetsItsTint: check(db > dr + 5 && dr > dg, tinted[0]), lightGetsItsTint: check(lr > lb + 10, tinted[2]),
-    noStrengthChangesNothing: same(plain), greyTintsChangeNothing: same(grey),
-    withoutVividnessAllIsGrey: check(Math.abs(r - g) <= 1 && Math.abs(g - b) <= 1, pale[3]), vividIsStronger: check(more - less > 144 - 32 + 5, vivid[3]),
-    offIsNatural: same(off), onAgainIsTheSame: check(again.join() === tinted.join(), ...again),
-    grassGetsItsTint: check(grass[2] > 60, grass), grassStaysAsBright: check(Math.abs(brightness(grass) / natural - 1) < 0.06, grass),
-    calls, fallsBack: ${!withoutWebGpu} || screen.backend === 'webgl',
-  });
+  draw();
+  screen.filter('third');
+  draw();
+  screen.dispose();
+  report({ told, backend: screen.backend });
 `;
 
 /** On WebGPU, three.js draws one extra triangle over the whole picture to convert its colours. */
@@ -129,11 +93,14 @@ for (const backend of ['webgl', 'webgpu'] as const) {
 }
 
 for (const withoutWebGpu of [false, true]) {
-  test(`a filter tints shadows and lights, and can change at any time${withoutWebGpu ? ', also without WebGPU' : ''}`, { timeout: 30_000 }, async () => {
-    // Four boxes, and one triangle over the picture that is needed without a filter too.
-    assert.deepEqual(await reportOf({ folder, script: FILTERED(withoutWebGpu) }), {
-      darkGetsItsTint: true, lightGetsItsTint: true, noStrengthChangesNothing: true, greyTintsChangeNothing: true, withoutVividnessAllIsGrey: true, vividIsStronger: true,
-      offIsNatural: true, onAgainIsTheSame: true, grassGetsItsTint: true, grassStaysAsBright: true, calls: 5, fallsBack: true,
-    });
+  test(`pictures go through the effects while there is a filter${withoutWebGpu ? ', also without WebGPU' : ''}`, { timeout: 30_000 }, async () => {
+    const report = await reportOf({ folder, script: FILTERED('webgpu', withoutWebGpu) });
+    assert.ok(report && typeof report === 'object' && 'told' in report && 'backend' in report);
+    assert.deepEqual(report.told, ['made for first', 'draw scene,camera', 'set second', 'draw scene,camera', 'set third', 'draw scene,camera', 'gone']);
+    if (withoutWebGpu) assert.equal(report.backend, 'webgl');
   });
 }
+
+test('plain webgl has no effects', { timeout: 30_000 }, async () => {
+  assert.deepEqual(await reportOf({ folder, script: FILTERED('webgl', false) }), { told: [], backend: 'webgl' });
+});

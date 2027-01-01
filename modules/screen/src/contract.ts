@@ -1,4 +1,5 @@
 import type { Camera, Scene } from 'three';
+import type { CreatePost } from '@barington/post';
 import type { Filter } from '@barington/style';
 
 export type Backend = 'webgl' | 'webgpu';
@@ -6,6 +7,8 @@ export type Backend = 'webgl' | 'webgpu';
 export interface ScreenDeps {
   readonly canvas: HTMLCanvasElement;
   readonly backend: Backend;
+  /** Makes the effects for filters. Without it, or on plain WebGL, pictures stay as they are. */
+  readonly createPost?: CreatePost;
 }
 
 /** What the latest draw cost. */
@@ -25,8 +28,8 @@ export interface Screen {
   readonly stats: ScreenStats;
   /** Size in page pixels, and how many device pixels each one gets. */
   resize(width: number, height: number, pixelRatio: number): void;
-  /** Colours every picture from now on, or leaves them as they are without a look. Plain WebGL always leaves them. */
-  filter(look?: Filter): void;
+  /** What happens to every picture from now on. Without a filter they are drawn straight to the canvas. */
+  filter(filter?: Filter): void;
   draw(scene: Scene, camera: Camera): void;
   dispose(): void;
 }

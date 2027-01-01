@@ -24,15 +24,89 @@ export interface Painting {
   readonly softness: number;
 }
 
-/** Colours the finished picture. */
-export interface Filter {
+/** How brightness in the scene becomes a colour on the screen, like the view transform in Blender. */
+export type View = 'standard' | 'agx' | 'filmic' | 'aces' | 'neutral';
+
+/** Contrast on top of a view, like the looks in Blender. */
+export type Look =
+  | 'none' | 'punchy' | 'very high contrast' | 'high contrast' | 'medium high contrast' | 'medium low contrast' | 'low contrast' | 'very low contrast';
+
+/** What comes in and what goes out, both from 0, black, to 1, white. */
+export type CurvePoint = readonly [number, number];
+
+/** Smooth curves through their points, from left to right. Without points a curve changes nothing. */
+export interface Curves {
+  readonly all: readonly CurvePoint[];
+  readonly red: readonly CurvePoint[];
+  readonly green: readonly CurvePoint[];
+  readonly blue: readonly CurvePoint[];
+}
+
+/** Everything that changes colours, in the order it happens. */
+export interface Colours {
+  /** Brightness in stops. Each one doubles the light. */
+  readonly exposure: number;
+  /** The light in degrees Kelvin that should look white. 6500 changes nothing, more is warmer. */
+  readonly temperature: number;
+  /** From -100, greener, to 100, more magenta. */
+  readonly tint: number;
   /** Tints of what is dark and of what is light, as #rrggbb. Any grey changes nothing. */
   readonly shadows: string;
   readonly lights: string;
-  /** How strong the tints are, from 0 to 1. */
+  /** How strong both tints are, from 0 to 1. */
   readonly strength: number;
   /** How strong all colours are: 0 is black and white, 1 leaves them as they are. */
   readonly vividness: number;
+  readonly look: Look;
+  readonly view: View;
+  /** Brightness of the middle tones. 1 changes nothing, more is brighter. */
+  readonly gamma: number;
+  readonly curves: Curves;
+}
+
+/** Light that spills over from what is bright. */
+export interface Glow {
+  /** From 0 to 1. At 0 this effect costs nothing, like every effect. */
+  readonly strength: number;
+  /** From 0, close to the light, to 1, over the whole picture. */
+  readonly size: number;
+  /** Only what is brighter than this glows. White paper in the shade is about 1. */
+  readonly threshold: number;
+}
+
+/** Shade in corners and where things touch. */
+export interface Occlusion {
+  /** From 0 to 1. */
+  readonly strength: number;
+  /** Metres that the shade reaches. */
+  readonly radius: number;
+}
+
+/** Blur in front of and behind what the camera looks at, which makes a scene look like a miniature. */
+export interface Focus {
+  /** From 0 to 1. */
+  readonly blur: number;
+  /** Share of the distance to the camera that stays sharp around the middle, from 0 to 1. */
+  readonly depth: number;
+}
+
+/** What a real lens and film do to a picture, each from 0 to 1. */
+export interface Lens {
+  readonly sharpness: number;
+  /** Colours come apart towards the edges of the picture. */
+  readonly fringe: number;
+  /** Darker corners. */
+  readonly vignette: number;
+  readonly grain: number;
+}
+
+/** What happens to the finished picture. */
+export interface Filter {
+  readonly colours: Colours;
+  readonly glow: Glow;
+  readonly occlusion: Occlusion;
+  readonly focus: Focus;
+  readonly lens: Lens;
 }
 
 /** Everything that decides how a game looks. */
