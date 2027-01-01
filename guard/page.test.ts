@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -154,9 +155,12 @@ test('the character desk shows a new build while it runs, and survives a broken 
       await page.route('**/gen/recipes.json', (route) => route.fulfill({ json: { knight: build } }));
       await page.route('**/gen/knight.glb*', (route) => route.fulfill({ body }));
       const says = (text: string) => page.waitForFunction(`document.querySelector('pre').textContent.includes(${JSON.stringify(text)})`, undefined, { timeout: 30_000 }).catch(async () => assert.fail(`never said "${text}", but: ${await page.locator('pre').innerText()} ${errors.join()}`));
-      const picture = async () => { await page.waitForTimeout(1500); return (await page.locator('canvas').screenshot()).toString('base64'); };
+      /** The same only when every pixel is. */
+      const picture = async () => { await page.waitForTimeout(1500); return createHash('sha256').update(await page.locator('canvas').screenshot()).digest('hex'); };
       await page.goto(`${server.resolvedUrls?.local[0]}character.html?movement=swing&moment=0.5&pace=0&turn=30`);
       await says('near');
+      // The lens needs a moment until it no longer moves at all.
+      await page.waitForTimeout(2500);
       const first = await picture();
       assert.equal(await picture(), first, 'the picture should stand still');
       // The same knight without his first 300 triangles.
