@@ -91,12 +91,18 @@ export interface Occlusion {
   readonly radius: number;
 }
 
-/** Blur in front of and behind what the camera looks at, which makes a scene look like a miniature. */
+/** Blur in front of and behind what is in the middle of the picture, like a camera that somebody holds and focuses by hand. */
 export interface Focus {
   /** From 0 to 1. */
   readonly blur: number;
-  /** Share of the distance to the camera that stays sharp around the middle, from 0 to 1. */
+  /** How deep the sharp part is, from 0 to 1: a share of the distance to the middle. A longer lens keeps about the same metres sharp. */
   readonly depth: number;
+  /** Until the lens has found what is new in the middle. */
+  readonly seconds: number;
+  /** How far the lens goes past it first, from 0, not at all, to 1. */
+  readonly swing: number;
+  /** How much bright spots turn into discs of light, from 0 to 1. */
+  readonly sparkle: number;
 }
 
 /** What a real lens and film do to a picture, each from 0 to 1. */

@@ -11,18 +11,18 @@ const PLAIN: Colours = {
   curves: { all: [], red: [], green: [], blue: [] },
 };
 const OFF: Filter = {
-  colours: PLAIN, glow: { strength: 0, size: 0.5, threshold: 1 }, occlusion: { strength: 0, radius: 0.5 }, focus: { blur: 0, depth: 0.1 },
+  colours: PLAIN, glow: { strength: 0, size: 0.5, threshold: 1 }, occlusion: { strength: 0, radius: 0.5 }, focus: { blur: 0, depth: 0.1, seconds: 0.3, swing: 0, sparkle: 0 },
   lens: { sharpness: 0, fringe: 0, vignette: 0, grain: 0 },
 };
 
-/** A picture of 240 by 120 pixels, and helpers to fill it and to look at it. At ten metres, a metre is ten pixels. */
+/** A picture of 240 by 120 pixels, and helpers to fill it and to look at it. Twelve metres high at ten metres, so there a metre is ten pixels. */
 const SETUP = (forceWebGL: boolean) => `
   import { BoxGeometry, Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
   import { createPost } from '/src/index.ts';
   const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL: ${forceWebGL} });
   await renderer.init();
   renderer.info.autoReset = false;
-  const WIDE = 240, HIGH = 120;
+  let WIDE = 240, HIGH = 120;
   renderer.setSize(WIDE, HIGH, false);
   const off = ${JSON.stringify(OFF)};
   const scene = new Scene();
@@ -37,18 +37,25 @@ const SETUP = (forceWebGL: boolean) => `
     return one;
   };
   const copy = Object.assign(document.createElement('canvas'), { width: WIDE, height: HIGH }).getContext('2d', { willReadFrequently: true });
+  const resize = (wide, high) => {
+    [WIDE, HIGH] = [wide, high];
+    Object.assign(copy.canvas, { width: wide, height: high });
+    renderer.setSize(wide, high, false);
+    camera.aspect = wide / high;
+    camera.updateProjectionMatrix();
+  };
   const post = createPost({ renderer, filter: off });
   let data, calls;
-  const draw = (change = {}) => {
+  const draw = (change = {}, seconds = 1 / 60) => {
     post.set({ ...off, ...change });
     renderer.info.reset();
-    post.draw(scene, camera);
+    post.draw(scene, camera, seconds);
     calls = renderer.info.render.drawCalls;
     copy.drawImage(canvas, 0, 0);
     data = copy.getImageData(0, 0, WIDE, HIGH).data;
   };
   /** The colour this many metres from the middle, in the plane ten metres away. */
-  const at = (x, y = 0) => { const i = (Math.round(HIGH / 2 - y * 10) * WIDE + Math.round(WIDE / 2 + x * 10)) * 4; return [data[i], data[i + 1], data[i + 2]]; };
+  const at = (x, y = 0) => { const metre = HIGH / 12, i = (Math.round(HIGH / 2 - y * metre) * WIDE + Math.round(WIDE / 2 + x * metre)) * 4; return [data[i], data[i + 1], data[i + 2]]; };
   const spread = (list) => Math.max(...list) - Math.min(...list);
   const row = (from, to, y = 0) => Array.from({ length: Math.round((to - from) * 10) }, (_, i) => at(from + i / 10, y)[1]);
   /** True, or else the numbers that are wrong. */
@@ -135,7 +142,7 @@ const FOCUS = `
   stripes(-8, -50);
   stripes(8, 5);
   const contrast = (x) => spread(row(x - 1.5, x + 1.5));
-  const settle = (focus) => { for (let i = 0; i < 40; i++) draw({ focus }); return [0, -8, 8].map(contrast); };
+  const settle = (focus) => { for (let i = 0; i < 40; i++) draw({ focus: { ...off.focus, ...focus } }); return [0, -8, 8].map(contrast); };
   draw();
   const before = [0, -8, 8].map(contrast), sharp = settle({ blur: 1, depth: 0.1 }), slight = settle({ blur: 0.15, depth: 0.1 });
   // The middle is now what is far away, so that becomes sharp.
@@ -145,6 +152,98 @@ const FOCUS = `
     middleStaysSharp: check(sharp[0] > before[0] * 0.95, sharp[0], before[0]), farIsBlurred: check(sharp[1] < before[1] * 0.4, sharp[1], before[1]), nearIsBlurred: check(sharp[2] < before[2] * 0.4, sharp[2], before[2]),
     lessIsLess: check(slight[1] > sharp[1] + 30, slight[1], sharp[1]), followsTheMiddle: check(moved > before[0] * 0.9, moved, before[0]),
   });
+`;
+
+/** Lights that are far out of focus, in a picture this high. Everything is measured in light, not in what the screen shows. */
+const DISCS = (high: number) => `
+  resize(${high}, ${high});
+  // The widest blur is 2.8 hundredths of the height, here in metres at ten metres.
+  const RADIUS = 0.028 * 12, pixel = 12 / HIGH, light = (x, y = 0) => { const value = at(x, y)[1] / 255; return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4; };
+  const focus = { ...off.focus, blur: 1 }, settle = (more) => { for (let i = 0; i < 3; i++) draw({ focus: { ...focus, ...more } }, 1); };
+  // Something dark to focus on. The light is twenty times as far away, and a quarter as wide as its blur.
+  box([0, 0, 0], [1, 1, 0.01], 0);
+  const side = RADIUS / 2, strength = 3.5, far = box([0, 0, -190], [side * 20, side * 20, 0.01], strength);
+  const place = (x) => { far.position.x = x * 20; };
+  /** Light in the disc at this distance from its middle, in sixteen directions. */
+  const ring = (x, distance) => Array.from({ length: 16 }, (_, i) => light(x + Math.cos(i * Math.PI / 8) * distance, Math.sin(i * Math.PI / 8) * distance));
+  const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length, wobble = (list) => spread(list) / mean(list);
+  place(3);
+  settle();
+  const inside = [0, 0.25, 0.5].flatMap((share) => ring(3, RADIUS * share)), edge = ring(3, RADIUS), outside = ring(3, RADIUS * 1.6);
+  const expected = strength * side * side / (Math.PI * RADIUS * RADIUS);
+  // The same light a little further each time, less than a pixel of any picture inside the effect.
+  const middles = [], sums = [];
+  for (let i = 0; i < 8; i++) {
+    place(3 + i * pixel * 0.75);
+    settle();
+    middles.push(light(3 + i * pixel * 0.75));
+    let sum = 0;
+    for (let x = 3 - RADIUS * 2; x < 3 + RADIUS * 2.2; x += pixel) for (let y = -RADIUS * 2; y < RADIUS * 2; y += pixel) sum += light(x, y);
+    sums.push(sum);
+  }
+  settle({ sparkle: 1 });
+  const sparkling = light(3 + 7 * pixel * 0.75);
+  // Nearer than the focus, and large: its edge becomes a smooth slope that also covers what is sharp behind it.
+  scene.remove(far);
+  box([1.5, 0, 5], [1, 2, 0.01], 0.8);
+  settle();
+  const slope = Array.from({ length: 21 }, (_, i) => light(4 + (i / 10 - 1) * RADIUS * 1.2));
+  report({
+    even: check(wobble(inside) < 0.3, wobble(inside)), round: check(wobble(edge) < 0.6, wobble(edge)), ends: check(Math.max(...outside) < expected * 0.05, Math.max(...outside), expected),
+    keepsItsLight: check(Math.abs(mean(inside) / expected - 1) < 0.35, mean(inside), expected),
+    steady: check(wobble(middles) < 0.15 && wobble(sums) < 0.1, wobble(middles), wobble(sums)),
+    sparkles: check(sparkling > middles[7] * 1.5, sparkling, middles[7]),
+    nearSpills: check(slope[0] > 0.7 && slope[20] < 0.04 && slope[13] > 0.1 && slope.every((value, i) => !i || value < slope[i - 1] + 0.01), ...slope.map((value) => value.toFixed(2))),
+  });
+`;
+
+const OUTLINES = `
+  // A dark and a bright post stand sharp in the middle, far in front of a wall. Next to them, the wall looks as it does elsewhere.
+  resize(960, 480);
+  box([0, 0, -60], [400, 200, 0.01], [0.1, 0.3, 0.1]);
+  box([-1, 0, 0], [0.5, 30, 0.01], [3, 0, 0]);
+  box([0, 0, 0], [0.2, 30, 0.01], 0);
+  box([1, 0, 0], [0.5, 30, 0.01], 0);
+  for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1 } }, 1);
+  const wall = at(6), pixel = 12 / HIGH, apart = (x) => Math.max(...at(x).map((value, i) => Math.abs(value - wall[i])));
+  const beside = [2, 3, 5, 8, 12].map((pixels) => Math.max(apart(-1.25 - pixels * pixel), apart(1.25 + pixels * pixel)));
+  report({ noRim: check(Math.max(...beside) <= 6, ...beside), sharp: check(at(-1)[0] > 250 && at(1)[1] < 5, at(-1)[0], at(1)[1]) });
+`;
+
+const TIME = `
+  resize(480, 240);
+  // What is in the middle changes from ten metres to sixty. At the right, something stands at ninety.
+  const stripes = (x, z) => { const scale = (10 - z) / 10; for (let i = -4; i < 4; i++) box([(x + i * 0.8) * scale, 0, z], [0.4 * scale, 8 * scale, 0.01], 1); };
+  const near = box([0, 0, 0], [0.8, 0.8, 0.01], 0.2);
+  stripes(0, -50);
+  stripes(7, -80);
+  const contrast = (x) => spread(row(x - 1.2, x + 1.2));
+  const change = (more) => { near.visible = true; for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1, ...more } }, 1); near.visible = false; };
+  const after = (steps, seconds, more) => { change(more); for (let i = 0; i < steps; i++) draw({ focus: { ...off.focus, blur: 1, ...more } }, seconds / steps); return contrast(0); };
+  const blurred = after(1, 0), same = [after(3, 0.15), after(9, 0.15), after(18, 0.15)], sharp = after(60, 1), slow = after(9, 0.15, { seconds: 1.5 });
+  const passing = (swing) => { change({ swing }); const seen = []; for (let i = 0; i < 90; i++) { draw({ focus: { ...off.focus, blur: 1, depth: 0, swing } }); seen.push(contrast(7)); } return Math.max(...seen) - seen.at(-1); };
+  const straight = passing(0), swinging = passing(1);
+  report({
+    takesTime: check(blurred < sharp * 0.6 && same[1] > blurred + 15 && same[1] < sharp - 5, blurred, same[1], sharp), sameAtEveryRate: check(spread(same) <= 6, ...same),
+    slower: check(slow < same[1] - 10, slow, same[1]), swings: check(straight <= 4 && swinging > 12, straight, swinging),
+  });
+`;
+
+const LONG_LENS = `
+  // The same scene with a lens of 62 degrees and with one of 20, which stands further back so that the middle looks as large.
+  const look = (degrees) => {
+    const away = 6 / Math.tan(degrees * Math.PI / 360), made = [];
+    camera.fov = degrees;
+    camera.position.z = away;
+    camera.updateProjectionMatrix();
+    for (const [x, z] of [[0, 0], [-7, -3], [7, 2.5]]) for (let i = -4; i < 4; i++) { const scale = (away - z) / away; made.push(box([(x + i * 0.8) * scale, 0, z], [0.4 * scale, 8 * scale, 0.01], 1)); }
+    for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1 } }, 1);
+    scene.remove(...made);
+    return [0, -7, 7].map((x) => spread(row(x - 1.2, x + 1.2)));
+  };
+  resize(960, 480);
+  const wide = look(62), long = look(20);
+  report({ middle: check(Math.min(wide[0], long[0]) > 245, wide[0], long[0]), blurred: check(Math.max(wide[1], wide[2]) < 235, ...wide), alike: check(Math.abs(wide[1] - long[1]) < 45 && Math.abs(wide[2] - long[2]) < 45, ...wide, ...long) });
 `;
 
 const LENS = `
@@ -176,7 +275,7 @@ const LENS = `
 const LIFE = `
   box([0, 0, 0], [4, 4, 0.01], [0.6, 0.2, 0.1]);
   box([5, 0, 0], [2, 2, 0.01], 4);
-  const everything = { glow: { ...off.glow, strength: 0.5 }, occlusion: { ...off.occlusion, strength: 1 }, focus: { ...off.focus, blur: 0.5 } };
+  const everything = { glow: { ...off.glow, strength: 0.5 }, occlusion: { ...off.occlusion, strength: 1 }, focus: { ...off.focus, blur: 0.5, sparkle: 0.5 } };
   renderer.render(scene, camera);
   const before = { ...renderer.info.memory };
   draw();
@@ -217,6 +316,22 @@ for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true
 
   test(`focus blurs what is nearer or further than the middle, with ${name}`, { timeout: 30_000 }, async () => {
     assert.deepEqual(await see(FOCUS), { middleStaysSharp: true, farIsBlurred: true, nearIsBlurred: true, lessIsLess: true, followsTheMiddle: true });
+  });
+
+  for (const high of [480, 1920]) test(`lights out of focus become even discs in a picture of ${high} pixels, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(DISCS(high)), { even: true, round: true, ends: true, keepsItsLight: true, steady: true, sparkles: true, nearSpills: true });
+  });
+
+  test(`what is sharp has a clean outline in front of what is blurred, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(OUTLINES), { noRim: true, sharp: true });
+  });
+
+  test(`the focus takes time, equally long at every frame rate, and can swing past, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(TIME), { takesTime: true, sameAtEveryRate: true, slower: true, swings: true });
+  });
+
+  test(`a longer lens keeps about the same metres sharp, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await see(LONG_LENS), { middle: true, blurred: true, alike: true });
   });
 
   test(`a lens darkens corners, splits colours, sharpens lines and has grain, with ${name}`, { timeout: 30_000 }, async () => {

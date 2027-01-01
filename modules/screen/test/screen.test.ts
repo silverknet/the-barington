@@ -15,11 +15,11 @@ const PAGE = (backend: string) => `
   scene.add(new AmbientLight('white', 4), new Mesh(new BoxGeometry(), new MeshLambertMaterial({ color: 'red' })));
   const camera = new PerspectiveCamera(50, screen.aspect, 0.1, 10);
   camera.position.z = 3;
-  screen.draw(scene, camera);
+  screen.draw(scene, camera, 0.5);
   await screen.ready;
-  screen.draw(scene, camera);
+  screen.draw(scene, camera, 0.5);
   const expected = '${backend}' === 'webgpu' && await navigator.gpu?.requestAdapter() ? 'webgpu' : 'webgl';
-  screen.draw(scene, camera);
+  screen.draw(scene, camera, 0.5);
   const copy = document.createElement('canvas').getContext('2d');
   copy.drawImage(canvas, 0, 0);
   const pixel = (x, y) => [...copy.getImageData(x, y, 1, 1).data.slice(0, 3)];
@@ -43,7 +43,7 @@ const SHADOWS = (backend: string) => `
     scene.add(box, floor, sun);
     const camera = new PerspectiveCamera(50, 2, 0.1, 20);
     camera.position.z = 8;
-    screen.draw(scene, camera);
+    screen.draw(scene, camera, 0.5);
     const { drawCalls } = screen.stats;
     screen.dispose();
     return drawCalls;
@@ -63,7 +63,7 @@ const FILTERED = (backend: string, withoutWebGpu: boolean) => `
   };
   const screen = createScreen({ canvas, backend: '${backend}', createPost });
   const scene = Object.assign(new Scene(), { name: 'scene' }), camera = Object.assign(new PerspectiveCamera(), { name: 'camera' });
-  const draw = () => screen.draw(scene, camera);
+  const draw = () => screen.draw(scene, camera, 0.5);
   // A filter that is set before the screen is ready counts too.
   screen.filter('first');
   draw();

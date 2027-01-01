@@ -30,6 +30,7 @@ export interface Screen {
   resize(width: number, height: number, pixelRatio: number): void;
   /** What happens to every picture from now on. Without a filter they are drawn straight to the canvas. */
   filter(filter?: Filter): void;
-  draw(scene: Scene, camera: Camera): void;
+  /** The seconds since the previous picture are for effects that need time. */
+  draw(scene: Scene, camera: Camera, seconds: number): void;
   dispose(): void;
 }

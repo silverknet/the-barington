@@ -11,8 +11,8 @@ export interface PostDeps {
 export interface Post {
   /** Takes effect at the next draw. */
   set(filter: Filter): void;
-  /** Works with perspective cameras. */
-  draw(scene: Scene, camera: Camera): void;
+  /** Works with perspective cameras. The seconds since the previous picture move what needs time, such as the focus. */
+  draw(scene: Scene, camera: Camera, seconds: number): void;
   dispose(): void;
 }
 
