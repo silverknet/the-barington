@@ -78,9 +78,9 @@ What each adds to an uncapped frame with 2,000 knights, 2,880 by 1,800 pixels, o
 
 | Glow | Occlusion | Focus | Sharpness | Fringe, corners and grain |
 |---|---|---|---|---|
-| 0.5 | 1.3 | 1.7–2.9 | 0.2 | 0.2 |
+| 0.5 | 1.3 | 1.1 | 0.2 | 0.2 |
 
-The battle with its usual effects took 6.8, and 4.2 without any.
+The battle with its usual effects took 6.8, and 4.2 without any, before the focus was on by default. The focus was measured alone in a test scene of the same size, where the version before it took 1.9.
 
 ## Why no physics engine yet
 
