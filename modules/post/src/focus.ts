@@ -42,8 +42,9 @@ export function createFocus(renderer: WebGPURenderer, eye: Eye, light: Texture) 
 
   /** How blurred something at this distance is, from -1, much nearer, to 1, much further. */
   const blurAt = (metres: Node<'float'>) => {
-    const apart = metres.sub(focused).div(max(metres, focused)).mul(USUAL_SLOPE).div(eye.slope.y).toVar();
-    return apart.abs().sub(depth).mul(2).clamp(0, 1).mul(apart.sign());
+    const further = max(metres, focused).toVar(), apart = metres.sub(focused).div(further).mul(USUAL_SLOPE).div(eye.slope.y).toVar();
+    // What is near blurs faster, as in a real lens. So a field seen from above is equally blurred above and below the middle.
+    return apart.abs().sub(depth).mul(2).mul(further).div(metres).clamp(0, 1).mul(apart.sign());
   };
   const calmest = (list: readonly Node<'float'>[]) => list.slice(1).reduce((least: Node<'float'>, one) => min(least, one.abs()), list[0].abs());
   const near = (picture: Texture, place: Node<'vec2'>) => texture(picture, place).level(int(0));
