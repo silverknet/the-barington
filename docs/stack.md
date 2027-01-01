@@ -62,7 +62,7 @@ Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in th
 ## How the ground and the colours are made
 
 - **Two colours, no third:** the ground is one green with brown spots, and brush strokes only make them lighter. At the edge of a spot one colour runs into the other. Two patterns in two sizes each do all of it, on two triangles.
-- **The filter** draws the battle into a picture first, and then tints its shadows and its lights apart. It changes colours, not brightness, except that black gets a little colour too. It needs the WebGPU renderer, which also runs without WebGPU.
+- **The filter** draws the battle into a picture first, and then tints its shadows and its lights apart. It changes colours, not brightness, and reaches every colour equally. Without it the battle is drawn straight to the screen. It needs the WebGPU renderer, which also runs without WebGPU.
 - **All of it is in the style file.** The `tuner` module shows any values as sliders, so another game can tune its own.
 - **Cost:** nothing we can measure. With 2,000 knights an uncapped frame took 4.1–4.2 ms, and 4.0–4.2 with the meadow it replaced, which had no filter.
 

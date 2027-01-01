@@ -56,7 +56,7 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
 
     filter(wanted) {
       look = wanted;
-      filter?.set(wanted);
+      if (wanted) filter?.set(wanted);
     },
 
     draw(scene, camera) {
@@ -66,7 +66,7 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
         filter = makeFilter(scene, camera);
         filter.set(look);
       }
-      if (filter) filter.draw(scene, camera);
+      if (look && filter) filter.draw(scene, camera);
       else renderer.render(scene, camera);
       const { render } = renderer.info;
       stats.drawCalls = 'drawCalls' in render ? render.drawCalls : render.calls;

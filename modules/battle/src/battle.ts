@@ -9,14 +9,14 @@ import { materials } from '@barington/materials';
 import { createMeadow } from '@barington/meadow';
 import { createParticles } from '@barington/particles';
 import { createStage } from '@barington/stage';
-import { styles, type Style } from '@barington/style';
+import { styles } from '@barington/style';
 import { createTuner } from '@barington/tuner';
 import { unitTypes } from '@barington/unit-types';
 import { createUnits } from '@barington/units';
 import type { Battle, BattleDeps } from './contract.ts';
 import { armyReach, paceOf, placeOf } from './armies.ts';
 import { createBlood } from './blood.ts';
-import { controlsFor } from './tuning.ts';
+import { controlsFor, type Look } from './tuning.ts';
 
 /** Seconds per simulation step. Drawing happens in between, so movement stays smooth. */
 const STEP = 1 / 30;
@@ -51,7 +51,7 @@ export function createBattle({ screen, write, rig, unitCount, surface, tuning }:
   const hud = createHud({ write });
   const clock = createClock({ stepSeconds: STEP });
   const meadow = createMeadow(style);
-  const show = (look: Style) => { meadow.paint(look); screen.filter(look.filter); };
+  const show = (look: Look) => { meadow.paint(look); screen.filter(look.filter); };
   screen.filter(style.filter);
   const tuner = tuning && createTuner({ ...tuning, groups: controlsFor(style, show) });
   stage.add(meadow.object);

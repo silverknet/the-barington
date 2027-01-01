@@ -1,13 +1,21 @@
-import type { Style } from '@barington/style';
+import type { Filter, Painting, Palette, Style } from '@barington/style';
 import type { ControlGroup } from '@barington/tuner';
 
-/** The parts of a style that can be tuned while the battle runs. Every change shows the whole style again. */
-export function controlsFor(style: Style, show: (style: Style) => void): readonly ControlGroup[] {
-  let { palette, painting, filter } = style;
+/** What the battle looks like right now. Without a filter, colours are as they are. */
+export interface Look {
+  readonly palette: Palette;
+  readonly painting: Painting;
+  readonly filter: Filter | undefined;
+}
+
+/** The parts of a style that can be tuned while the battle runs. Every change shows the whole look again. */
+export function controlsFor(style: Style, show: (look: Look) => void): readonly ControlGroup[] {
+  let { palette, painting, filter } = style, filtered = true;
+  const refresh = () => show({ palette, painting, filter: filtered ? filter : undefined });
   const colour = (label: string, value: string, change: (value: string) => void) =>
-    ({ kind: 'colour', label, value, change(wanted: string) { change(wanted); show({ palette, painting, filter }); } }) as const;
+    ({ kind: 'colour', label, value, change(wanted: string) { change(wanted); refresh(); } }) as const;
   const number = (label: string, value: number, least: number, most: number, change: (value: number) => void) =>
-    ({ kind: 'number', label, value, least, most, change(wanted: number) { change(wanted); show({ palette, painting, filter }); } }) as const;
+    ({ kind: 'number', label, value, least, most, change(wanted: number) { change(wanted); refresh(); } }) as const;
 
   return [
     { title: 'Ground', controls: [
@@ -20,6 +28,7 @@ export function controlsFor(style: Style, show: (style: Style) => void): readonl
       number('Soft edges', painting.softness, 0, 1, (softness) => { painting = { ...painting, softness }; }),
     ] },
     { title: 'Tint over everything', controls: [
+      { kind: 'switch', label: 'Post effects', value: true, change(wanted) { filtered = wanted; refresh(); } },
       colour('Shadows', filter.shadows, (shadows) => { filter = { ...filter, shadows }; }),
       colour('Lights', filter.lights, (lights) => { filter = { ...filter, lights }; }),
       number('Strength', filter.strength, 0, 1, (strength) => { filter = { ...filter, strength }; }),

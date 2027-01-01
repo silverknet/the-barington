@@ -92,6 +92,8 @@ const FILTERED = (withoutWebGpu: boolean) => `
   const again = seen();
   // A green without any blue, as bright as grass in the sun, and a pale tint.
   scene.children[3].material.color.set('#60a000');
+  // Behind a filter, three.js looks for changed materials once per frame of the browser.
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
   screen.filter({ ...look, lights: '#c0b0ff' });
   const grass = seen()[3];
 

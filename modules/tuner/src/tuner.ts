@@ -1,4 +1,4 @@
-import type { ColourControl, NumberControl, Tuner, TunerDeps } from './contract.ts';
+import type { ColourControl, NumberControl, SwitchControl, Tuner, TunerDeps } from './contract.ts';
 
 /** Where the choices are remembered. */
 const KEY = 'look';
@@ -11,7 +11,7 @@ const THANKS = 1200;
 /** A control on the page. */
 interface Field {
   readonly label: string;
-  value(): string | number;
+  value(): string | number | boolean;
   /** Takes over a remembered value and tells about it, if it makes sense. */
   restore(value: unknown): void;
   /** Goes back to the value it began with, and tells about it. */
@@ -70,9 +70,26 @@ export function createTuner({ parent, storage, copy, groups }: TunerDeps): Tuner
     return { label, value: () => now, restore: (kept) => { if (typeof kept === 'number' && kept >= least && kept <= most && kept !== value) set(kept); }, reset: () => set(value) };
   };
 
+  const addSwitch = ({ label, value, change }: SwitchControl): Field => {
+    const row = add(panel, 'label', `${ROW};cursor:pointer`, label), input = add(row, 'input', 'width:16px;height:16px;margin:0;cursor:pointer');
+    input.type = 'checkbox';
+    input.checked = value;
+    const set = (wanted: boolean) => { input.checked = wanted; change(wanted); };
+    input.addEventListener('input', () => { change(input.checked); remember(); });
+    return { label, value: () => input.checked, restore: (kept) => { if (typeof kept === 'boolean' && kept !== value) set(kept); }, reset: () => set(value) };
+  };
+
+  const addControl = (control: ColourControl | NumberControl | SwitchControl): Field => {
+    switch (control.kind) {
+      case 'colour': return addColour(control);
+      case 'number': return addNumber(control);
+      case 'switch': return addSwitch(control);
+    }
+  };
+
   for (const { title, controls } of groups) {
     add(panel, 'div', 'margin-top:12px;opacity:.6', title);
-    for (const control of controls) fields.push(control.kind === 'colour' ? addColour(control) : addNumber(control));
+    for (const control of controls) fields.push(addControl(control));
   }
 
   const buttons = add(panel, 'div', 'display:flex;gap:8px;margin-top:14px'), copies = add(buttons, 'button', BUTTON, 'Copy'), resets = add(buttons, 'button', BUTTON, 'Reset');
