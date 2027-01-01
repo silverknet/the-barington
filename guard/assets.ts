@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { colourOf } from '@barington/colour';
 import { materials } from '@barington/materials';
+import { styles } from '@barington/style';
 import { BUILT, MODELS, STAMPS, stampOf } from './recipe.ts';
 
 /**
@@ -17,7 +19,9 @@ const LONGEST_MS = 120_000;
 
 if (!existsSync(blender)) throw new Error(`Blender is not at ${blender}. Install it, or set BLENDER to where it is.`);
 for (const folder of [work, BUILT]) mkdirSync(folder, { recursive: true });
-writeFileSync(join(work, 'materials.json'), JSON.stringify(materials, null, 2));
+// Blender gets every shade worked out, because only the game knows how.
+const mixed = Object.entries(materials).map(([name, material]) => [name, { ...material, colour: colourOf(material.colour, styles.meadow.paintBox) }]);
+writeFileSync(join(work, 'materials.json'), JSON.stringify(Object.fromEntries(mixed), null, 2));
 for (const model of MODELS) {
   const recipe = join(root, 'tools', model, 'build.py');
   // Without --python-exit-code Blender reports success even when the recipe fails.

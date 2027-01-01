@@ -1,0 +1,8 @@
+{
+  "name": "@barington/elements",
+  "private": true,
+  "type": "module",
+  "kind": "library",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/browser-test": "*" }
+}

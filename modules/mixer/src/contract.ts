@@ -18,6 +18,8 @@ export interface MixerDeps {
   readonly copy: (text: string) => void;
   /** The mix to begin with, and the light and the filter that decide what the screen shows of it. */
   readonly style: Style;
+  /** How squarely the sun shines on flat ground, from 0 to 1. */
+  readonly sunOnGround: number;
   /** Which shades are in use, to show them where they belong. */
   readonly materials: Materials;
   /** Called at every change, also while the player drags, and once at the start if choices were remembered. */

@@ -7,6 +7,10 @@ export const meadow: Style = {
     ground: '#6f9a48',
     teams: ['#b8433a', '#3f6fae', '#d9a441', '#6b4e8f'],
   },
+  paintBox: {
+    paints: { steel: '#a9b3bc', brass: '#d6a13a', leather: '#5d3d28', linen: '#efe5cc', ink: '#14171b' },
+    leaning: { dark: '#5a4fc0', light: '#fff1d6', strength: 0.3 },
+  },
   light: { sun: '#fff1d6', sunStrength: 3.1, above: '#a9c7d8', below: '#8fa6c4', ambientStrength: 1.7 },
   painting: { earth: '#86704a', strokes: 0.16, strokeLength: 6, bare: 0.05, spotSize: 7, softness: 0.3 },
   filter: {

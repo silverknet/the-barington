@@ -1,8 +1,9 @@
 # Now
 
-Built: the module checks in `guard/`, and two scenes in the browser. `npm run dev` starts both, always on http://localhost:5173, where a start page lists them. A new page in the main folder appears there by itself, with its title, its description and its links from `<head>`:
+Built: the module checks in `guard/`, and three pages in the browser. `npm run dev` starts them, always on http://localhost:5173, where a start page lists them. A new page in the main folder appears there by itself, with its title, its description and its links from `<head>`:
 
 - `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. They fight on a painted green ground, in light with its own colours, and post effects finish the picture. The panel on the right tunes all of it while it runs, a box there turns the effects off, a double click on a name brings its first value back, and Copy takes the values along for the style file. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
+- `/colours.html`: the colour desk. Knights of every team stand still in the light of the game, next to a panel to mix all colours, see them through other eyes, and take colours from a picture. Copy takes them along for the style file. More in [colour](colour.md).
 - `/units.html`: 2,000 simple walking units, on WebGL and WebGPU. Add `?backend=webgpu&units=5000` to compare.
 
 Commands:
@@ -39,7 +40,8 @@ Done when:
 
 | Decision | How we settle it |
 |---|---|
-| Art direction | Martin names two or three reference games |
+| Art direction | Martin names two or three reference games. Their screenshots can go straight into the colour desk |
+| Colours of the teams | Some people mix up three pairs today, see [colour](colour.md). Martin picks on the colour desk |
 | Dropping plain WebGL from `screen` | The renderer is WebGPU, see [stack](stack.md). Once the first scene is no longer needed for comparing |
 | First game: RTS or survival | After milestone 1 |
 | Storing `.blend` files: Git LFS or plain git | Before the first hand-made asset |

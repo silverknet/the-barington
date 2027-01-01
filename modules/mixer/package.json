@@ -4,5 +4,5 @@
   "type": "module",
   "kind": "system",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@barington/appearance": "*", "@barington/browser-test": "*", "@barington/colour": "*", "@barington/materials": "*", "@barington/style": "*" }
+  "dependencies": { "@barington/appearance": "*", "@barington/browser-test": "*", "@barington/colour": "*", "@barington/elements": "*", "@barington/materials": "*", "@barington/style": "*" }
 }

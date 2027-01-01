@@ -44,7 +44,7 @@ export function createBattle({ screen, write, rig, unitCount, surface, tuning }:
   const crowd = createCrowd({ units: units.view });
   const combat = createCombat({ units: units.view, places: crowd.view, orders: crowd, remove: units.remove, timings: movements, lieSeconds: LIE });
   const animator = createAnimator({ units: units.view, places: crowd.view, actions: combat.actions, movements, walkSpeed: rig.walkSpeed, runSpeed: rig.runSpeed });
-  const figures = createFigures({ units: units.view, places: crowd.view, poses: animator.poses, teams: combat.teams, palette, light, rig, materials });
+  const figures = createFigures({ units: units.view, places: crowd.view, poses: animator.poses, teams: combat.teams, palette, paintBox: style.paintBox, light, rig, materials });
   const particles = createParticles({ effects, capacity: PARTICLES });
   const bleed = createBlood({ hits: combat.hits, action: combat.actions.action, places: crowd.view, burst: particles.burst });
   const stage = createStage({ screen, palette, light, reach: armyReach(unitCount), ...(surface && { surface }) });

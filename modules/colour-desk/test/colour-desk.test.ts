@@ -29,8 +29,9 @@ function setUp(clipsOf = rig) {
 }
 
 test('draws once per frame, with the filter of the style', () => {
-  const { filters, seen, texts, run } = setUp();
+  const { desk, filters, seen, texts, run } = setUp(), { palette, paintBox } = styles.meadow;
   run(60);
+  assert.deepEqual(desk.mix, { palette, paintBox });
   assert.equal(seen.drawn, 60);
   assert.deepEqual(filters, [styles.meadow.filter]);
   assert.ok(texts.length > 0);

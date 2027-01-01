@@ -1,7 +1,8 @@
+import { toScreen } from '@barington/colour';
 import type { View } from '@barington/style';
 import type { ListViews } from './contract.ts';
 import { develop, type Film } from './film.ts';
-import { toScreen, type Change, type Matrix, type Mixing, type Working } from './light.ts';
+import type { Change, Matrix, Mixing, Working } from './light.ts';
 import { inSteps } from './steps.ts';
 
 /** From our red, green and blue to those of Rec. 2020, which are wider. */

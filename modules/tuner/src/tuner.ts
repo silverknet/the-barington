@@ -1,3 +1,5 @@
+import { colourIn } from '@barington/colour';
+import { addElement, sayFor } from '@barington/elements';
 import type { ChoiceControl, ColourControl, ControlGroup, NumberControl, SwitchControl, Tuner, TunerDeps } from './contract.ts';
 import { addCurve } from './curve.ts';
 import { ROW, rounded, type Field, type Place } from './field.ts';
@@ -7,11 +9,6 @@ const KEY = 'look';
 const PANEL = 'position:fixed;top:12px;right:12px;width:240px;max-height:calc(100vh - 44px);overflow:auto;padding:10px 12px;border-radius:6px;background:#000a;color:#fff;font:12px/1.5 ui-monospace,monospace';
 const LIST = 'max-width:130px;padding:2px;border:0;border-radius:4px;background:#333;color:#fff;font:inherit;cursor:pointer';
 const BUTTON = 'flex:1;padding:5px;border:0;border-radius:4px;background:#fff2;color:#fff;font:inherit;cursor:pointer';
-/** Milliseconds that a button says it is done. */
-const THANKS = 1200;
-
-/** What was remembered, if it is a colour. */
-const colourIn = (kept: unknown) => typeof kept === 'string' && /^#[0-9a-f]{6}$/.test(kept) ? kept : undefined;
 
 /** Everything that was remembered, by label. */
 function memoryOf(text: string | null): ReadonlyMap<string, unknown> {
@@ -85,14 +82,7 @@ function addControl(control: ControlGroup['controls'][number], place: Place): Fi
 const textOf = (value: ReturnType<Field['value']>) => typeof value === 'object' ? value.join(' ') : String(value);
 
 export function createTuner({ parent, storage, copy, groups }: TunerDeps): Tuner {
-  const page = parent.ownerDocument;
-  const add: Place['add'] = (to, name, style, text = '') => {
-    const element = page.createElement(name);
-    element.style.cssText = style;
-    element.textContent = text;
-    return to.appendChild(element);
-  };
-  const panel = add(parent, 'details', PANEL);
+  const add = addElement, panel = add(parent, 'details', PANEL);
   panel.open = true;
   add(panel, 'summary', 'cursor:pointer', 'Look');
 
@@ -109,8 +99,7 @@ export function createTuner({ parent, storage, copy, groups }: TunerDeps): Tuner
   const buttons = add(panel, 'div', 'display:flex;gap:8px;margin-top:14px'), copies = add(buttons, 'button', BUTTON, 'Copy'), resets = add(buttons, 'button', BUTTON, 'Reset');
   copies.addEventListener('click', () => {
     copy(fields.map(({ label, value }) => `${label}: ${textOf(value())}`).join('\n'));
-    copies.textContent = 'Copied';
-    setTimeout(() => { copies.textContent = 'Copy'; }, THANKS);
+    sayFor(copies, 'Copied');
   });
   resets.addEventListener('click', () => {
     for (const field of fields) field.reset();

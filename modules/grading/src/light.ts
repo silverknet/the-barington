@@ -34,15 +34,3 @@ export function invert([a, b, c, d, e, f, g, h, i]: Matrix): Matrix {
   const size = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
   return Object.freeze([e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d].map((value) => value / size));
 }
-
-/** From light to the numbers that a screen wants. */
-export const toScreen = (light: number) => light <= 0.0031308 ? Math.max(light, 0) * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055;
-
-/** From a colour written as #rrggbb to light. */
-export function lightOf(colour: string): readonly [number, number, number] {
-  const part = (i: number) => {
-    const shown = parseInt(colour.slice(i, i + 2), 16) / 255;
-    return shown <= 0.04045 ? shown / 12.92 : ((shown + 0.055) / 1.055) ** 2.4;
-  };
-  return [part(1), part(3), part(5)];
-}

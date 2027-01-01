@@ -141,7 +141,7 @@ const PAINTED = (forceWebGL: boolean) => `
   const after = seen(), bright = (value) => value > 180, dim = (value) => value > 30 && value < 160;
   report({
     team: [before[0], after[0]].map(([r, g, b]) => bright(r) ? 'red' : bright(g) ? 'green' : 'neither'),
-    steel: [before[1], after[1]].map(([r, g, b]) => dim(g) && b < 30 ? 'dark green' : dim(b) && b > g * 2 ? 'dark blue' : 'neither'),
+    steel: [before[1], after[1]].map(([r, g, b]) => dim(g) && g > Math.max(r, b) * 2 ? 'dark green' : dim(b) && b > Math.max(r, g) * 2 ? 'dark blue' : 'neither'),
     own: [before[2], after[2]].map(([r, g, b]) => bright(r) && bright(b) && g < 30),
   });
 `;

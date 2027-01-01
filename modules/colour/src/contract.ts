@@ -7,6 +7,9 @@ export type Rgb = readonly [number, number, number];
 export type LightOf = (colour: string) => Rgb;
 export type Write = (light: Rgb) => string;
 
+/** This text, if it is a colour that is written as #rrggbb. Small and large letters are the same. */
+export type ColourIn = (value: unknown) => string | undefined;
+
 /** From light to the number that a screen wants for it, both from 0 to 1. */
 export type ToScreen = (light: number) => number;
 
@@ -63,8 +66,11 @@ export interface Confusion {
 /** The pairs that are too alike for somebody, the worst first. */
 export type ConfusionsIn = (together: Together) => readonly Confusion[];
 
-/** The same colours in the same order, changed as little as possible until nobody mixes them up. What is `on` stays as it is. */
-export type SetApart = (together: Together) => readonly string[];
+/**
+ * The same colours in the same order, changed as little as possible until nobody mixes them up. What is `on` stays as it is.
+ * If light or a filter change what the screen shows of these colours, `shown` says how. What they are `on` is given as it is shown.
+ */
+export type SetApart = (together: Together, shown?: (colour: string) => string) => readonly string[];
 
 /** A colour that fills part of a picture. */
 export interface Part {
@@ -76,6 +82,7 @@ export interface Part {
 /** The main colours of a picture, the largest first. Small but striking colours count too. Takes red, green, blue and opacity per pixel, from 0 to 255. */
 export type SortPicture = (pixels: ArrayLike<number>, count: number) => readonly Part[];
 
+/** All colours of a game, as the screen shows them. */
 export interface Palette {
   /** What fills most of the picture, such as grass and earth. */
   readonly areas: readonly string[];
@@ -90,7 +97,7 @@ export interface Finding {
    * `teams apart`: the smallest difference between teams, or from a team to an area, for the eye with the most trouble.
    * `teams strongest`: how many times stronger the weakest team is than the strongest area.
    * `light and dark`: how much lightness lies between the darkest and the lightest colour.
-   * `few hues`: how many hues the areas and paints have together. Greys have none.
+   * `few hues`: how many hues the areas and paints have together. Greys and what is nearly black have none.
    */
   readonly rule: 'teams apart' | 'teams strongest' | 'light and dark' | 'few hues';
   readonly value: number;

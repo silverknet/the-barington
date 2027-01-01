@@ -1,6 +1,7 @@
 import { Color, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, RGBAFormat, Vector4 } from 'three';
 import { attribute, cameraPosition, dot, float, int, ivec2, mix, normalize, positionGeometry, positionWorld, reflect, select, smoothstep, texture, textureLoad, uniform, uniformArray, varying, vec3, vec4 } from 'three/tsl';
 import { MeshPhongNodeMaterial } from 'three/webgpu';
+import { colourOf } from '@barington/colour';
 import type { Grain, Material } from '@barington/materials';
 import { drawPattern } from '@barington/patterns';
 import type { Light } from '@barington/style';
@@ -15,10 +16,13 @@ const SHADE_VARIES = 0.3;
 /** Share of the strength of the sun that reaches flat ground, because it stands at an angle. */
 const SUN_ON_GROUND = 0.72;
 
+type Paint = Pick<FiguresDeps, 'palette' | 'paintBox'>;
+
 interface Look {
   readonly material: MeshPhongNodeMaterial;
   /** Changes what metal reflects. */
   shine(light: Light): void;
+  paint(colours: Paint): void;
   dispose(): void;
 }
 
@@ -42,7 +46,7 @@ function createPatterns(grains: readonly Grain[]): DataArrayTexture {
 }
 
 /** One material for all figures. It bends the skeleton, colours the parts and lets metal reflect the sky. */
-export function createLook({ rig, materials, palette, light: start }: Pick<FiguresDeps, 'rig' | 'materials' | 'palette' | 'light'>): Look {
+export function createLook({ rig, materials, palette, paintBox, light: start }: Pick<FiguresDeps, 'rig' | 'materials' | 'palette' | 'paintBox' | 'light'>): Look {
   const list: readonly Material[] = Object.values(materials);
   const grains = [...new Set(list.map(({ grain }) => grain))];
   const patterns = createPatterns(grains);
@@ -51,11 +55,15 @@ export function createLook({ rig, materials, palette, light: start }: Pick<Figur
   table.needsUpdate = true;
 
   // Facts per material, looked up once per point.
-  const colours = uniformArray<'vec4'>(list.map(({ colour, shine }) => { const { r, g, b } = new Color(colour); return new Vector4(r, g, b, shine); }), 'vec4');
+  const paints = list.map(({ shine }) => new Vector4(0, 0, 0, shine)), teamColours = palette.teams.map(() => new Color());
+  const colours = uniformArray<'vec4'>(paints, 'vec4');
   const surfaces = uniformArray<'vec4'>(list.map(({ grain, grainSize, grainDepth, team }) => new Vector4(grains.indexOf(grain), 1 / grainSize, grainDepth, team ? 1 : 0)), 'vec4');
-  const teams = uniformArray<'color'>(palette.teams.map((team) => new Color(team)), 'color');
-  const sky = uniform(new Color()), highSky = uniform(new Color()), ground = uniform(new Color()), sun = uniform(new Color()), grass = new Color(palette.ground);
-  const setLight = ({ sun: direct, sunStrength, above, ambientStrength }: Light) => {
+  const teams = uniformArray<'color'>(teamColours, 'color');
+  const sky = uniform(new Color()), highSky = uniform(new Color()), ground = uniform(new Color()), sun = uniform(new Color()), grass = new Color();
+  let light = start;
+  const setLight = (next: Light) => {
+    light = next;
+    const { sun: direct, sunStrength, above, ambientStrength } = next;
     sun.value.set(direct).multiplyScalar(sunStrength);
     sky.value.set(above);
     // Higher up, the sky is darker and its colour deeper.
@@ -63,7 +71,15 @@ export function createLook({ rig, materials, palette, light: start }: Pick<Figur
     sky.value.multiplyScalar(ambientStrength);
     ground.value.copy(sun.value).multiplyScalar(SUN_ON_GROUND).add(sky.value).multiply(grass);
   };
-  setLight(start);
+  const setPaint = ({ palette: { ground: field, teams: flags }, paintBox: box }: Paint) => {
+    const mixed = new Color();
+    list.forEach(({ colour }, i) => { const { r, g, b } = mixed.set(colourOf(colour, box)); paints[i].set(r, g, b, paints[i].w); });
+    teamColours.forEach((colour, team) => { colour.set(flags[team] ?? colour); });
+    // Metal mirrors the ground in its own colour.
+    grass.set(field);
+    setLight(light);
+  };
+  setPaint({ palette, paintBox });
 
   const place = attribute<'vec4'>('place', 'vec4'), pose = attribute<'vec4'>('pose', 'vec4'), facts = attribute<'vec3'>('facts', 'vec3'), own = attribute<'float'>('own', 'float');
 
@@ -85,13 +101,13 @@ export function createLook({ rig, materials, palette, light: start }: Pick<Figur
   const side = onBody.dFdx().cross(onBody.dFdy()).abs();
   const flat = select(side.y.greaterThan(side.x.max(side.z)), onBody.xz, select(side.x.greaterThan(side.z), onBody.zy, onBody.xy));
   const relief = texture(patterns, flat.mul(grain.y)).depth(int(grain.x.add(0.5))).r.sub(0.5).mul(grain.z);
-  const light = grain.w, shine = colour.a;
+  const lit = grain.w, shine = colour.a;
 
   const material = new MeshPhongNodeMaterial();
   material.positionNode = vec3(turned.x.add(place.x), turned.y, turned.z.add(place.y));
   material.flatShading = true;
   const tone = colour.rgb.mul(relief.mul(1.3).add(1));
-  material.colorNode = tone.mul(light).mul(shine.mul(-0.85).add(1));
+  material.colorNode = tone.mul(lit).mul(shine.mul(-0.85).add(1));
 
   // Metal mirrors a simple sky: dark ground, a bright horizon, and deeper blue higher up.
   const across = positionWorld.dFdx().cross(positionWorld.dFdy()).normalize();
@@ -102,13 +118,14 @@ export function createLook({ rig, materials, palette, light: start }: Pick<Figur
   const horizon = smoothstep(0.55, 0, up.sub(0.12).abs());
   const above = mix(sky, highSky, smoothstep(0.1, 0.95, up));
   const mirrored = mix(ground.mul(0.13), above, smoothstep(-0.2, 0.15, up)).add(sun.mul(horizon.mul(0.165)));
-  material.emissiveNode = mirrored.mul(tone).mul(shine).mul(light).mul(0.765);
-  material.specularNode = vec3(shine).mul(light).mul(relief.mul(0.8).add(0.8));
+  material.emissiveNode = mirrored.mul(tone).mul(shine).mul(lit).mul(0.765);
+  material.specularNode = vec3(shine).mul(lit).mul(relief.mul(0.8).add(0.8));
   material.shininessNode = float(38);
 
   return {
     material,
     shine: setLight,
+    paint: setPaint,
     dispose() {
       material.dispose();
       table.dispose();

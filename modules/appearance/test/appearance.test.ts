@@ -62,7 +62,7 @@ test('matches what three.js draws', { timeout: 30_000 }, async () => {
       return '#' + [...copy.getImageData(20, 20, 1, 1).data.slice(0, 3)].map((value) => value.toString(16).padStart(2, '0')).join('');
     };
     const list = ${JSON.stringify(PAINTS)}, sunny = list.map(see);
-    lamp.intensity = 0;
+    scene.remove(lamp);
     report([sunny, list.map(see)]);
   ` });
   assert.ok(Array.isArray(seen));

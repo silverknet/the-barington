@@ -24,7 +24,7 @@ const SETUP = `
   const kept = new Map(), copied = [], changes = [];
   const storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => { kept.set(key, value); }, removeItem: (key) => { kept.delete(key); } };
   const view = document.body.appendChild(document.createElement('main')), parent = view.appendChild(document.createElement('aside'));
-  const open = () => createMixer({ parent, view, storage, copy: (text) => copied.push(text), style, materials, change: (mix) => changes.push(mix) });
+  const open = () => createMixer({ parent, view, storage, copy: (text) => copied.push(text), style, sunOnGround: 0.72, materials, change: (mix) => changes.push(mix) });
   const named = (name) => [...parent.querySelectorAll('button, input, select')].find((one) => (one.getAttribute('aria-label') ?? one.textContent).trim() === name) ?? (() => { throw new Error('nothing is called ' + name); })();
   const press = (name) => named(name).click();
   const fill = (name, value) => { const one = named(name); one.value = value; one.dispatchEvent(new Event(one.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
@@ -96,20 +96,23 @@ test('finds the paint for what the screen should show', { timeout: 30_000 }, asy
     press('ground');
     press('On the screen');
     fill('Written as', '#70a050');
-    const { ground } = last().palette, shown = appearanceOf(ground, { light: style.light, sun: 1, colours: style.filter.colours });
+    const { ground } = last().palette, shown = appearanceOf(ground, { light: style.light, sun: 0.72, colours: style.filter.colours });
     const close = differenceOf(shown, '#70a050', 'everyone') < 2, field = named('Written as').value, honest = !text().includes('No paint');
     fill('Written as', '#00ff00');
     report({ close, other: ground !== '#70a050', field, honest, impossible: text().includes('No paint') });
   `), { close: true, other: true, field: '#70a050', honest: true, impossible: true });
 });
 
-test('reviews the palette, and sets the teams apart', { timeout: 30_000 }, async () => {
+test('reviews the palette as the screen shows it, and sets the teams apart there', { timeout: 30_000 }, async () => {
   assert.deepEqual(await see(`
+    import { appearanceOf } from '@barington/appearance';
     import { confusionsIn } from '@barington/colour';
     open();
-    const on = [style.palette.ground, style.painting.earth], before = confusionsIn({ colours: style.palette.teams, on }).length, told = ['team 1', 'ground', 'without green'].every((part) => text().includes(part));
+    const shown = (sun) => (colour) => appearanceOf(colour, { light: style.light, sun, colours: style.filter.colours });
+    const confused = (teams) => confusionsIn({ colours: teams.map(shown(1)), on: [style.palette.ground, style.painting.earth].map(shown(0.72)) });
+    const before = confused(style.palette.teams).length, told = ['team 1', 'ground', 'without green'].every((part) => text().includes(part));
     press('Set the teams apart');
-    report({ before: before > 0, told, after: confusionsIn({ colours: last().palette.teams, on }), others: JSON.stringify(last().paintBox) === JSON.stringify(style.paintBox) });
+    report({ before: before > 0, told, after: confused(last().palette.teams), others: JSON.stringify(last().paintBox) === JSON.stringify(style.paintBox) });
   `), { before: true, told: true, after: [], others: true });
 });
 

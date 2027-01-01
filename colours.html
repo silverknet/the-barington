@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Colour desk</title>
+  <meta name="description" content="Choose the colours of the game on real knights: paints with their shades, teams that everybody can tell apart, and colours from a picture.">
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2b2b; }
+    main { display: grid; grid-template-columns: 1fr 440px; height: 100vh; }
+    section, aside { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+    canvas { display: block; }
+    section > canvas { width: 100%; height: 100%; touch-action: none; }
+    pre { position: absolute; bottom: 12px; left: 12px; margin: 0; padding: 10px 12px; border-radius: 6px; background: #000a; color: #fff; font: 12px/1.5 ui-monospace, monospace; pointer-events: none; }
+    pre:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <section><canvas></canvas><pre></pre></section>
+    <aside></aside>
+  </main>
+  <!-- Knights of every team on the meadow, next to a panel to mix all colours. Copy takes them along for the style file. Drag to move, right-drag to turn, scroll to zoom. -->
+  <script type="module">
+    import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+    import { createColourDesk } from '@barington/colour-desk';
+    import { createPost } from '@barington/post';
+    import { bakeRig } from '@barington/rig';
+    import { createScreen } from '@barington/screen';
+
+    const view = document.querySelector('main'), place = document.querySelector('section'), canvas = document.querySelector('canvas'), hud = document.querySelector('pre');
+    const screen = createScreen({ canvas, backend: 'webgpu', createPost });
+    const resize = () => screen.resize(place.clientWidth, place.clientHeight, Math.min(devicePixelRatio, 2));
+    addEventListener('resize', resize);
+    resize();
+
+    const model = await new GLTFLoader().loadAsync('/gen/knight.glb');
+    await screen.ready;
+    const desk = createColourDesk({
+      screen, rig: bakeRig(model), surface: canvas,
+      write: (text) => { hud.textContent = `${screen.backend}\n${text}`; },
+      mixing: { parent: document.querySelector('aside'), view, storage: localStorage, copy: (text) => navigator.clipboard.writeText(text) },
+    });
+    const frame = (now) => { desk.frame(now); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

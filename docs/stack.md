@@ -63,6 +63,10 @@ Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in th
 
 One green with brown spots, and brush strokes that only make them lighter. At the edge of a spot one colour runs into the other, with no third. Two patterns in two sizes each do all of it, on two triangles.
 
+## How colours work
+
+See [colour](colour.md).
+
 ## How the picture is finished
 
 - **Three modules:** `grading` is the maths of colour and runs without a browser, `post` draws the effects, and `style` holds the values. The `tuner` module shows any values as a panel, so another game can tune its own.

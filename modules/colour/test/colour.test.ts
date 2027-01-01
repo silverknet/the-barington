@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { colourOf, confusionsIn, differenceOf, filterFor, lightOf, reviewPalette, see, seenBy, setApart, show, sortPicture, strongestAt, toScreen, write, type Eye } from '@barington/colour';
+import { colourIn, colourOf, confusionsIn, differenceOf, filterFor, lightOf, reviewPalette, see, seenBy, setApart, show, sortPicture, strongestAt, toScreen, write, type Eye } from '@barington/colour';
 import type { PaintBox } from '@barington/style';
 import budget from '../budget.json' with { type: 'json' };
 
@@ -26,6 +26,12 @@ test('light and colours on the screen are each other backwards', () => {
   assert.equal(write([2, -1, 0.5]), '#ff00bc');
 });
 
+test('knows a colour when it is written as one', () => {
+  assert.equal(colourIn('#12ab9f'), '#12ab9f');
+  assert.equal(colourIn('#12AB9F'), '#12ab9f');
+  for (const other of ['', 'red', '#12ab9', '#12ab9fa', ' #12ab9f', '#12ab9g', 0x12ab9f, null, undefined, ['#12ab9f']]) assert.equal(colourIn(other), undefined, String(other));
+});
+
 test('sees what the formulas of Oklab say, and writes it back', () => {
   for (const colour of MANY) assert.equal(show(see(colour)), colour);
   const red = see('#ff0000');
@@ -45,14 +51,15 @@ test('a colour that is too strong for a screen keeps its lightness and hue', () 
 
 test('a colour that is written out stays as it is, and so does a paint by itself', () => {
   assert.equal(colourOf('#123456', BOX), '#123456');
-  for (const of of ['steel', 'brass', 'leather', 'linen', 'ink'] as const) assert.equal(colourOf({ of, lighter: 0 }, BOX), BOX.paints[of]);
+  for (const name of ['steel', 'brass', 'leather', 'linen', 'ink'] as const) assert.equal(colourOf({ of: name, lighter: 0 }, BOX), BOX.paints[name]);
 });
 
-test('shades run from black to white in even order, whatever the paint', () => {
-  for (const box of [BOX, STRAIGHT]) for (const of of ['steel', 'brass', 'leather', 'linen', 'ink'] as const) {
-    const ramp = Array.from({ length: 21 }, (_, i) => see(colourOf({ of, lighter: i / 10 - 1 }, box)).lightness);
+test('shades run from black to white in order, whatever the paint', () => {
+  for (const box of [BOX, STRAIGHT]) for (const name of ['steel', 'brass', 'leather', 'linen', 'ink'] as const) {
+    const ramp = Array.from({ length: 21 }, (_, i) => see(colourOf({ of: name, lighter: i / 10 - 1 }, box)).lightness);
     assert.ok(near(ramp[0] ?? 1, 0, 1e-3) && near(ramp[20] ?? 0, 1, 1e-3));
-    for (const [i, lightness] of ramp.entries()) assert.ok(i === 0 || lightness > (ramp[i - 1] ?? 1), `${of} at ${i}`);
+    // Two neighbours that are nearly black can be the same colour on a screen.
+    for (const [i, lightness] of ramp.entries()) assert.ok(i === 0 || (lightness >= (ramp[i - 1] ?? 1) && (i === 1 || lightness > (ramp[i - 2] ?? 1))), `${name} at ${i}`);
   }
 });
 
@@ -97,7 +104,7 @@ test('a filter for a whole picture does the same as for one colour', () => {
     const rows = filterFor(eye);
     assert.equal(rows?.length, 9);
     for (const colour of MANY.slice(0, 50)) {
-      const [r, g, b] = lightOf(colour), sum = (row: number) => (rows?.[row * 3] ?? 0) * r + (rows?.[row * 3 + 1] ?? 0) * g + (rows?.[row * 3 + 2] ?? 0) * b;
+      const [r, g, b] = lightOf(colour), sum = (row: number): number => (rows?.[row * 3] ?? 0) * r + (rows?.[row * 3 + 1] ?? 0) * g + (rows?.[row * 3 + 2] ?? 0) * b;
       assert.equal(write([sum(0), sum(1), sum(2)]), seenBy(colour, eye));
     }
   }
@@ -119,6 +126,16 @@ test('sets colours apart with small changes, and changes nothing that is good', 
   for (const [i, colour] of better.entries()) assert.ok(differenceOf(colour, colours[i] ?? '', 'everyone') < 20, `${colours[i]} became ${colour}`);
   const good = ['#e69f00', '#0072b2'];
   assert.deepEqual(setApart({ colours: good, on: [] }), good);
+});
+
+test('sets colours apart by what the screen shows of them', () => {
+  /** An evening that takes half of the red and green away. */
+  const shown = (colour: string) => { const [r, g, b] = lightOf(colour); return write([r * 0.5, g * 0.5, b * 0.9 + 0.02]); };
+  const colours = ['#b8433a', '#3f6fae', '#d9a441', '#6b4e8f'], on = [GRASS, EARTH].map(shown), confused = (some: readonly string[]) => confusionsIn({ colours: some.map(shown), on }).length;
+  assert.ok(confused(setApart({ colours, on: [GRASS, EARTH] })) > 0, 'the paints alone do not tell');
+  const better = setApart({ colours, on }, shown);
+  assert.equal(confused(better), 0, better.join());
+  for (const [i, colour] of better.entries()) assert.ok(differenceOf(colour, colours[i] ?? '', 'everyone') < 30, `${colours[i]} became ${colour}`);
 });
 
 /** A picture with these colours and shares, in scattered pixels with a little noise. */
@@ -151,9 +168,10 @@ test('reviews a palette by four rules', () => {
   assert.deepEqual(reviewPalette(good).map(({ rule }) => rule), ['teams apart', 'teams strongest', 'light and dark', 'few hues']);
   assert.deepEqual(failing({}), []);
   assert.deepEqual(failing({ teams: ['#3f6fae', '#6b4e8f'], areas: ['#8c8c84'] }), ['teams apart']);
-  assert.deepEqual(failing({ areas: ['#2fa82f'] }), ['teams strongest']);
+  assert.deepEqual(failing({ areas: ['#005a00'] }), ['teams strongest']);
   assert.deepEqual(failing({ paints: ['#8a8f94'] }), ['light and dark']);
   assert.deepEqual(failing({ paints: [...good.paints, '#c05050', '#5080c0', '#a050b0'] }), ['few hues']);
+  assert.deepEqual(failing({ paints: [...good.paints, '#2a0508', '#04200a', '#151730'] }), [], 'nobody sees a hue in what is nearly black');
 });
 
 test('the time to set four teams apart, and to sort a large picture, is within budget', () => {

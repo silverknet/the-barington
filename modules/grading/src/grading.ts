@@ -1,8 +1,9 @@
+import { lightOf } from '@barington/colour';
 import type { Colours, CurvePoint } from '@barington/style';
 import type { BakeTable, Grade } from './contract.ts';
 import { balanceOf } from './balance.ts';
 import { curveAt } from './curve.ts';
-import { brightnessOf, lightOf, MIDDLE, multiply, type Change, type Working } from './light.ts';
+import { brightnessOf, MIDDLE, multiply, type Change, type Working } from './light.ts';
 import { lookOf } from './looks.ts';
 import { viewOf } from './views.ts';
 
