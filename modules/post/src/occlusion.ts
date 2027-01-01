@@ -95,6 +95,9 @@ export function createOcclusion(renderer: WebGPURenderer, eye: Eye) {
       return sum.div(total).pow(DARKER);
     },
 
+    /** The same without respect for edges, in a quarter of the time. For what gets blurred anyway. */
+    roughlyOpenAt: (place: Node<'vec2'>): Node<'float'> => texture(smooth.texture, place).r.pow(DARKER),
+
     draw({ width, height }: Size, { radius: metres }: Occlusion) {
       const wide = Math.ceil(width / 2), high = Math.ceil(height / 2);
       radius.value = metres * WIDER;

@@ -59,7 +59,7 @@ const FILTERED = (backend: string, withoutWebGpu: boolean) => `
   const told = [];
   const createPost = ({ renderer, filter }) => {
     told.push('made for ' + filter + (renderer.isWebGPURenderer ? '' : ' without a renderer'));
-    return { set: (next) => told.push('set ' + next), draw: (...both) => told.push('draw ' + both.map(({ name }) => name)), dispose: () => told.push('gone') };
+    return { set: (next) => told.push('set ' + next), draw: (scene, camera, seconds) => told.push('draw ' + [scene.name, camera.name, seconds]), dispose: () => told.push('gone') };
   };
   const screen = createScreen({ canvas, backend: '${backend}', createPost });
   const scene = Object.assign(new Scene(), { name: 'scene' }), camera = Object.assign(new PerspectiveCamera(), { name: 'camera' });
@@ -96,7 +96,7 @@ for (const withoutWebGpu of [false, true]) {
   test(`pictures go through the effects while there is a filter${withoutWebGpu ? ', also without WebGPU' : ''}`, { timeout: 30_000 }, async () => {
     const report = await reportOf({ folder, script: FILTERED('webgpu', withoutWebGpu) });
     assert.ok(report && typeof report === 'object' && 'told' in report && 'backend' in report);
-    assert.deepEqual(report.told, ['made for first', 'draw scene,camera', 'set second', 'draw scene,camera', 'set third', 'draw scene,camera', 'gone']);
+    assert.deepEqual(report.told, ['made for first', 'draw scene,camera,0.5', 'set second', 'draw scene,camera,0.5', 'set third', 'draw scene,camera,0.5', 'gone']);
     if (withoutWebGpu) assert.equal(report.backend, 'webgl');
   });
 }

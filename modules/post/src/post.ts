@@ -35,13 +35,12 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
   const noise = (place: Node<'vec2'>, seed: Node<'float'>) => fract(sin(place.dot(vec2(12.9898, 78.233)).add(seed.mul(37.719))).mul(43758.5453));
 
   /** What the shade in corners leaves of the light. */
-  const shadeOf = (isOn: boolean) => (place: Node<'vec2'>, metres: Node<'float'>): Node<'float'> =>
-    isOn && made.occlusion ? mix(float(1), made.occlusion.openAt(place, metres), strengths.occlusion) : float(1);
+  const shade = (open: Node<'float'>) => mix(float(1), open, strengths.occlusion);
 
   /** Takes light from the picture, puts all effects that are on together, and turns it into what the screen shows. */
   const createEnding = (on: ReadonlySet<string>): Pass => {
     const here = uv(), fromMiddle = here.sub(0.5), seen = (place: Node<'vec2'>): Node<'vec3'> => texture(light, place).rgb;
-    const open = shadeOf(on.has('occlusion'))(here, eye.distanceAt(here)).toVar();
+    const open = on.has('occlusion') && made.occlusion ? shade(made.occlusion.openAt(here, eye.distanceAt(here))).toVar() : float(1);
     let colour: Node<'vec3'> = seen(here);
     if (on.has('fringe')) {
       const away = fromMiddle.mul(fromMiddle.dot(fromMiddle)).mul(strengths.fringe).mul(WIDEST_FRINGE * 4);
@@ -90,7 +89,7 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
       renderer.outputColorSpace = ColorManagement.workingColorSpace;
       eye.look(camera);
       if (on.has('occlusion')) (made.occlusion ??= createOcclusion(renderer, eye)).draw({ width: size.x, height: size.y }, occlusion);
-      if (on.has('focus')) (made.focus ??= createFocus(renderer, eye, light)).draw({ width: size.x, height: size.y }, focus, seconds, shadeOf, on.has('occlusion'));
+      if (on.has('focus')) (made.focus ??= createFocus(renderer, eye, light)).draw({ width: size.x, height: size.y }, focus, seconds, on.has('occlusion') ? (place) => made.occlusion ? shade(made.occlusion.roughlyOpenAt(place)) : float(1) : undefined);
       if (on.has('glow')) (made.glow ??= createGlow(renderer, light)).draw({ width: size.x, height: size.y }, glow);
       const key = [...on].join();
       let ending = endings.get(key);

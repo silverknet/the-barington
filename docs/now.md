@@ -12,7 +12,9 @@ Commands:
 
 Not there yet: the look is a placeholder, knights fight without formations or orders, and there are no trees, shrubs or hills.
 
-Later: camera effects such as tilt shift. Until then, a high Focus blur with a low Focus depth comes close.
+The focus blur gives the look of tilt shift on a field seen from above, because there the depth follows the height in the picture.
+
+Next, once the grass is merged: **graphics levels**, as one small module with one file per level that sets every dial. The first dial is the resolution, perhaps set by the frame rate itself. The size of the small picture for the focus is another. Every new effect that costs much gets a dial from the start.
 
 ## Next for the checks
 
