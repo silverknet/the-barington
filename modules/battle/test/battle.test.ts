@@ -21,18 +21,22 @@ function setUp(unitCount: number, clipsOf = rig) {
   /** Living units in the latest numbers. */
   const standing = () => Number(/([\d,]+) units/.exec(texts.at(-1) ?? '')?.[1]?.replace(',', ''));
   /** Knights in the latest picture, or among the things that only cast shadows, and every number that differs per knight. */
-  const figures = (onlyShadows = false) => {
+  const figures = (onlyShadows = false) => listsOf((geometry, hidden) => isKnight(geometry) && hidden === onlyShadows);
+  /** The same for everything that is not a knight: blood and sparks. */
+  const particles = () => listsOf((geometry) => !isKnight(geometry));
+  const isKnight = ({ attributes }: InstancedBufferGeometry) => attributes['position']?.count === shape.bones.length;
+  const listsOf = (counts: (geometry: InstancedBufferGeometry, hidden: boolean) => boolean) => {
     let count = 0;
     const lists: number[][] = [];
     calls.scene?.traverse((part) => {
-      if (!(part instanceof Mesh) || !(part.geometry instanceof InstancedBufferGeometry) || !calls.camera || part.layers.test(calls.camera.layers) === onlyShadows) return;
+      if (!(part instanceof Mesh) || !(part.geometry instanceof InstancedBufferGeometry) || !calls.camera || !counts(part.geometry, !part.layers.test(calls.camera.layers))) return;
       const { instanceCount, attributes } = part.geometry;
       count += instanceCount;
       for (const attribute of Object.values(attributes)) if (attribute instanceof InstancedBufferAttribute) lists.push(Array.from(attribute.array.slice(0, instanceCount * attribute.itemSize)));
     });
     return { count, lists };
   };
-  return { battle, calls, run, standing, figures, screen };
+  return { battle, calls, run, standing, figures, particles, screen };
 }
 
 test('draws once per frame and shows how many units there are', () => {
@@ -68,6 +72,40 @@ test('a fallen knight still lies there, but no longer counts', () => {
   let most = 0;
   for (let i = 0; i < 40; i++) { run(1); most = Math.max(most, figures().count - Array.from(battle.standing).reduce((sum, count) => sum + count)); }
   assert.ok(most > 0);
+});
+
+test('blood flies from the knights that are hit, and never from nowhere', () => {
+  const { run, figures, particles } = setUp(40);
+  run(1);
+  assert.equal(particles().count, 0);
+  let before = 0;
+  for (let i = 0; i < 300; i++) {
+    run(0.1);
+    // The first list of each version is where the knights stand.
+    const places = figures().lists.filter((_, i) => i % 3 === 0).flat(), { count, lists: [starts = []] } = particles();
+    for (let k = before; k < count; k++) {
+      const x = starts[k * 4] ?? NaN, height = starts[k * 4 + 1] ?? NaN, z = starts[k * 4 + 2] ?? NaN;
+      assert.ok(height > 0 && height < 2, `begins ${height} metres high`);
+      assert.ok(places.some((place, at) => at % 4 === 0 && Math.hypot(place - x, (places[at + 1] ?? NaN) - z) < 1.5), `begins at ${x}, ${z}, where nobody stands`);
+    }
+    before = count;
+  }
+  assert.ok(before > 200, `${before} in total`);
+});
+
+test('frees everything that it drew', () => {
+  const { battle, calls, run } = setUp(4);
+  run(0.1);
+  const waiting = new Set<number>();
+  calls.scene?.traverse((part) => {
+    if (!(part instanceof Mesh)) return;
+    const { id, geometry } = part;
+    waiting.add(id);
+    geometry.addEventListener('dispose', () => waiting.delete(id));
+  });
+  assert.ok(waiting.size > 2);
+  battle.dispose();
+  assert.equal(waiting.size, 0);
 });
 
 test('the picture follows the shape of the window', () => {

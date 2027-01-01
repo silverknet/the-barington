@@ -45,6 +45,21 @@ export interface ActionsView {
   readonly begun: ArrayLike<number>;
 }
 
+/** The blows that hit someone in the latest step. */
+export interface HitsView {
+  /** How many of the numbers in the lists below are from this step. */
+  readonly count: number;
+  /** Who was hit. */
+  readonly victim: ArrayLike<number>;
+  /** Direction of the blow, one metre long. */
+  readonly towardsX: ArrayLike<number>;
+  readonly towardsZ: ArrayLike<number>;
+  /** Health that it took away. */
+  readonly damage: ArrayLike<number>;
+  /** 1 when a shield stopped most of it. */
+  readonly blocked: ArrayLike<number>;
+}
+
 /** How combat moves units around. */
 export interface Orders {
   go(command: MoveCommand): void;
@@ -84,6 +99,7 @@ export interface Combat {
   /** Advances time by dt seconds. */
   step(dt: number): void;
   readonly actions: ActionsView;
+  readonly hits: HitsView;
   /** Team by unit number. */
   readonly teams: ArrayLike<number>;
 }

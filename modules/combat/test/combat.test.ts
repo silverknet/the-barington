@@ -567,6 +567,61 @@ test('nobody charges at one enemy with a crowd around it', () => {
   run(40, () => assert.ok(paces.every((pace) => pace === 1)));
 });
 
+test('tells who was hit in the latest step, and from which side', () => {
+  const { combat, shoves, run } = armies(200, type);
+  let told = 0, most = 0;
+  run(30, () => {
+    const { count, victim, towardsX, towardsZ } = combat.hits;
+    // Every hit pushes someone, so there are as many of one as of the other.
+    assert.equal(count, shoves.length);
+    shoves.forEach(({ unit, byX, byZ }, i) => {
+      const metres = Math.hypot(byX, byZ);
+      assert.equal(victim[i], unit);
+      assert.ok(Math.hypot((towardsX[i] ?? NaN) - byX / metres, (towardsZ[i] ?? NaN) - byZ / metres) < 1e-5);
+    });
+    told += count;
+    most = Math.max(most, count);
+    shoves.length = 0;
+  });
+  assert.ok(told > 200 && most > 1, `${told} hits, at most ${most} at once`);
+});
+
+test('the damage of all hits together is what brings someone down', () => {
+  const { combat, run } = armies(100, type);
+  const lost = new Float64Array(100), fallen = new Set<number>();
+  run(60, () => {
+    const { count, victim, damage } = combat.hits;
+    for (let i = 0; i < count; i++) lost[victim[i] ?? NaN] = (lost[victim[i] ?? NaN] ?? NaN) + (damage[i] ?? NaN);
+    lost.forEach((sum, unit) => {
+      const falls = combat.actions.action[unit] === FALL;
+      if (falls === fallen.has(unit)) return;
+      if (falls) fallen.add(unit);
+      assert.ok(!falls || sum >= type.health - 1e-3, `${unit} fell after ${sum}`);
+    });
+    lost.forEach((sum, unit) => assert.ok(fallen.has(unit) || sum < type.health + 1e-3, `${unit} stands after ${sum}`));
+  });
+  assert.ok(fallen.size > 30, `${fallen.size} fell`);
+});
+
+test('marks what a shield stopped', () => {
+  const { combat, run } = duels(60, { ...type, health: 1e6 });
+  const { action } = combat.actions;
+  const costs: readonly [number[], number[]] = [[], []];
+  let before = Array.from(action);
+  run(40, () => {
+    const { count, victim, damage, blocked } = combat.hits;
+    for (let i = 0; i < count; i++) {
+      const unit = victim[i] ?? NaN, stopped = blocked[i] === 1;
+      costs[stopped ? 1 : 0].push(damage[i] ?? NaN);
+      // Someone may raise its shield in the same step, but nobody blocks without one.
+      if (stopped) assert.ok(before[unit] === BLOCK || action[unit] === BLOCK, `${unit} blocked without a shield`);
+    }
+    before = Array.from(action);
+  });
+  const [open, stopped] = costs.map((list) => list.reduce((sum, one) => sum + one, 0) / list.length);
+  assert.ok(costs[1].length > 30 && stopped !== undefined && open !== undefined && stopped < open / 3, `${costs[1].length} blocked, ${stopped} instead of ${open}`);
+});
+
 /** Milliseconds that a step usually takes. */
 function timeOf({ combat }: ReturnType<typeof field>): number {
   const times: number[] = [];

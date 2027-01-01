@@ -4,5 +4,5 @@
   "type": "module",
   "kind": "app",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@barington/chance": "*", "@barington/animator": "*", "@barington/clock": "*", "@barington/combat": "*", "@barington/crowd": "*", "@barington/figures": "*", "@barington/hud": "*", "@barington/materials": "*", "@barington/rig": "*", "@barington/screen": "*", "@barington/stage": "*", "@barington/style": "*", "@barington/unit-types": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0" }
+  "dependencies": { "@barington/chance": "*", "@barington/animator": "*", "@barington/clock": "*", "@barington/combat": "*", "@barington/crowd": "*", "@barington/effects": "*", "@barington/figures": "*", "@barington/hud": "*", "@barington/materials": "*", "@barington/particles": "*", "@barington/rig": "*", "@barington/screen": "*", "@barington/stage": "*", "@barington/style": "*", "@barington/unit-types": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0" }
 }

@@ -1,0 +1,8 @@
+{
+  "name": "@barington/browser-test",
+  "private": true,
+  "type": "module",
+  "kind": "library",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "playwright-core": "1.66.1", "vite": "8.4.6" }
+}
