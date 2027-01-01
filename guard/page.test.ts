@@ -48,7 +48,7 @@ test('the sliders change the battle while it runs, and are remembered', { timeou
       const slider = (label: string) => page.locator('label', { hasText: label }).locator('input');
       await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 30_000 });
       const before = await ground();
-      await slider('Green').fill('#ff0000');
+      await slider('Green').fill('#a04040');
       const red = await ground();
       assert.notEqual(red, before);
       await slider('Strength').fill('1');
@@ -56,7 +56,7 @@ test('the sliders change the battle while it runs, and are remembered', { timeou
       assert.notEqual(tinted, red);
       await page.reload();
       await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 30_000 });
-      assert.equal(await slider('Green').inputValue(), '#ff0000');
+      assert.equal(await slider('Green').inputValue(), '#a04040');
       assert.deepEqual(errors, []);
     });
   } finally {

@@ -63,13 +63,13 @@ test('ignores a memory that makes no sense', { timeout: 30_000 }, async () => {
     first.dispose();
     take();
     const [key, good] = [...kept][0];
-    for (const bad of ['', 'nonsense', '[]', 'null', good.replace('1.5', '99'), good.replace('1.5', '"many"'), good.replace('#112233', 'red')]) {
+    for (const bad of ['', 'nonsense', '[]', 'null', good.replace('1.5', '99'), good.replace('1.5', '-99'), good.replace('1.5', '"many"'), good.replace('#112233', 'red')]) {
       kept.set(key, bad);
       open().dispose();
       results.push(take().map(([label]) => label).join());
     }
     report(results);
-  ` }), ['', '', '', '', 'Green', 'Green', 'Strokes']);
+  ` }), ['', '', '', '', 'Green', 'Green', 'Green', 'Strokes']);
 });
 
 test('copies every choice as text', { timeout: 30_000 }, async () => {

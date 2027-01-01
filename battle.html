@@ -42,6 +42,7 @@
       rig: bakeRig(model),
       unitCount: Number(options.get('units') ?? 200),
       surface: canvas,
+      tuning: { parent: document.body, storage: localStorage, copy: (text) => navigator.clipboard.writeText(text) },
     });
     const frame = (now) => { battle.frame(now); requestAnimationFrame(frame); };
     requestAnimationFrame(frame);

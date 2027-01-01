@@ -51,12 +51,6 @@ const SHADOWS = (backend: string) => `
   report(await count(true) - await count(false));
 `;
 
-interface FilterReport extends Readonly<Record<'tinted' | 'plain' | 'grey' | 'pale' | 'vivid', readonly (readonly number[])[]>> {
-  readonly calls: number;
-  readonly backend: string;
-}
-const isReport = (value: unknown): value is FilterReport => typeof value === 'object' && value !== null && 'tinted' in value && 'backend' in value;
-
 /** Three boxes, dark, middle and light grey, and a green one. Reports their colours through every filter, and what it costs. */
 const FILTERED = (withoutWebGpu: boolean) => `
   ${withoutWebGpu ? "Object.defineProperty(navigator, 'gpu', { value: undefined });" : ''}
@@ -91,7 +85,20 @@ const FILTERED = (withoutWebGpu: boolean) => `
   screen.filter({ ...look, strength: 0, vividness: 0 });
   const pale = seen();
   screen.filter({ ...look, strength: 0, vividness: 1.5 });
-  report({ tinted, plain, grey, pale, vivid: seen(), calls, backend: screen.backend });
+  const vivid = seen();
+
+  /** True, or else the colours that are wrong. */
+  const check = (fine, ...colours) => fine || colours.join(' ');
+  const same = (colours) => check(
+    [[32, 32, 32], [128, 128, 128], [240, 240, 240], [32, 144, 32]].every((wanted, i) => wanted.every((value, part) => Math.abs(value - colours[i][part]) <= 2)),
+    ...colours);
+  const [[dr, dg, db], , [lr, , lb]] = tinted, [r, g, b] = pale[3], [, more, less] = vivid[3];
+  report({
+    darkGetsItsTint: check(db > dr + 5 && dr > dg, tinted[0]), lightGetsItsTint: check(lr > lb + 10, tinted[2]),
+    noStrengthChangesNothing: same(plain), greyTintsChangeNothing: same(grey),
+    withoutVividnessAllIsGrey: check(Math.abs(r - g) <= 1 && Math.abs(g - b) <= 1, pale[3]), vividIsStronger: check(more - less > 144 - 32 + 5, vivid[3]),
+    calls, fallsBack: ${!withoutWebGpu} || screen.backend === 'webgl',
+  });
 `;
 
 /** On WebGPU, three.js draws one extra triangle over the whole picture to convert its colours. */
@@ -109,22 +116,9 @@ for (const backend of ['webgl', 'webgpu'] as const) {
 
 for (const withoutWebGpu of [false, true]) {
   test(`a filter tints shadows and lights, and can change at any time${withoutWebGpu ? ', also without WebGPU' : ''}`, { timeout: 30_000 }, async () => {
-    const report = await reportOf({ folder, script: FILTERED(withoutWebGpu) });
-    assert.ok(isReport(report));
-    const { tinted, plain, grey, pale, vivid, calls, backend } = report;
-    if (withoutWebGpu) assert.equal(backend, 'webgl');
-    const near = (one: readonly number[], other: readonly number[]) => one.every((value, i) => Math.abs(value - (other[i] ?? NaN)) <= 2);
-    const [[dr = NaN, dg = NaN, db = NaN] = [], , [lr = NaN, , lb = NaN] = []] = tinted;
-    assert.ok(db > dr + 5 && dr > dg, `dark grey became ${tinted[0]?.join()}`);
-    assert.ok(lr > lb + 10, `light grey became ${tinted[2]?.join()}`);
-    [[32, 32, 32], [128, 128, 128], [240, 240, 240], [32, 144, 32]].forEach((colour, i) => {
-      assert.ok(near(plain[i] ?? [], colour), `without strength ${colour.join()} became ${plain[i]?.join()}`);
-      assert.ok(near(grey[i] ?? [], colour), `with grey tints ${colour.join()} became ${grey[i]?.join()}`);
-    });
-    const [r = NaN, g = NaN, b = NaN] = pale[3] ?? [], [, more = NaN, less = NaN] = vivid[3] ?? [];
-    assert.ok(Math.abs(r - g) <= 1 && Math.abs(g - b) <= 1, `green without vividness became ${pale[3]?.join()}`);
-    assert.ok(more - less > 144 - 32 + 5, `vivid green became ${vivid[3]?.join()}`);
     // Four boxes, and one triangle over the picture that is needed without a filter too.
-    assert.equal(calls, 5);
+    assert.deepEqual(await reportOf({ folder, script: FILTERED(withoutWebGpu) }), {
+      darkGetsItsTint: true, lightGetsItsTint: true, noStrengthChangesNothing: true, greyTintsChangeNothing: true, withoutVividnessAllIsGrey: true, vividIsStronger: true, calls: 5, fallsBack: true,
+    });
   });
 }

@@ -1,13 +1,12 @@
-import { WebGLRenderer } from 'three';
+import { WebGLRenderer, type Camera, type Scene } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
+import type { Filter } from '@barington/style';
 import type { Backend, Screen, ScreenDeps } from './contract.ts';
 
-/** Loaded only when asked for, so WebGL players do not download it. */
-async function createWebGpu(canvas: HTMLCanvasElement): Promise<WebGPURenderer> {
-  const { WebGPURenderer } = await import('three/webgpu');
-  const renderer = new WebGPURenderer({ canvas, antialias: true });
-  await renderer.init();
-  return renderer;
+interface PictureFilter {
+  set(look: Filter): void;
+  draw(scene: Scene, camera: Camera): void;
+  dispose(): void;
 }
 
 export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
@@ -16,14 +15,23 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
   let renderer: WebGLRenderer | WebGPURenderer | undefined;
   let backend: Backend = 'webgl';
   let disposed = false;
+  let look: Filter | undefined, filter: PictureFilter | undefined, makeFilter: ((scene: Scene, camera: Camera) => PictureFilter) | undefined;
 
   const applySize = () => {
     renderer?.setPixelRatio(size.pixelRatio);
     renderer?.setSize(size.width, size.height, false);
   };
 
+  /** Loaded only when asked for, so WebGL players do not download it. */
+  const startWebGpu = async (): Promise<WebGPURenderer> => {
+    const { createFilter, createWebGpu } = await import('./webgpu.ts');
+    const made = await createWebGpu(canvas);
+    makeFilter = (scene, camera) => createFilter(made, scene, camera);
+    return made;
+  };
+
   const start = async () => {
-    const made = wanted === 'webgpu' ? await createWebGpu(canvas) : new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const made = wanted === 'webgpu' ? await startWebGpu() : new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     if (disposed) return made.dispose();
     if ('backend' in made && 'isWebGPUBackend' in made.backend) backend = 'webgpu';
     made.shadowMap.enabled = true;
@@ -46,10 +54,20 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
       applySize();
     },
 
+    filter(wanted) {
+      look = wanted;
+      filter?.set(wanted);
+    },
+
     draw(scene, camera) {
       if (!renderer) return;
       renderer.info.reset();
-      renderer.render(scene, camera);
+      if (look && !filter && makeFilter) {
+        filter = makeFilter(scene, camera);
+        filter.set(look);
+      }
+      if (filter) filter.draw(scene, camera);
+      else renderer.render(scene, camera);
       const { render } = renderer.info;
       stats.drawCalls = 'drawCalls' in render ? render.drawCalls : render.calls;
       stats.triangles = render.triangles;
@@ -57,6 +75,7 @@ export function createScreen({ canvas, backend: wanted }: ScreenDeps): Screen {
 
     dispose() {
       disposed = true;
+      filter?.dispose();
       renderer?.dispose();
       renderer = undefined;
     },

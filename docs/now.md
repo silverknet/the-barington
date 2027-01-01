@@ -2,7 +2,7 @@
 
 Built: the module checks in `guard/`, and two scenes in the browser. `npm run dev` starts both:
 
-- `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. They fight on a low poly meadow with tufts of grass. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
+- `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. They fight on a painted green ground, and a filter tints the picture. The panel on the right tunes both while it runs, and Copy takes the values along for the style file. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
 - `/`: 2,000 simple walking units, on WebGL and WebGPU. Add `?backend=webgpu&units=5000` to compare.
 
 Commands:

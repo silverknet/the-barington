@@ -43,7 +43,7 @@ Fighting knights with skeletons, shadows and generated materials, same computer 
 | WebGPU | 1.9–2.2 | 3.8 |
 | The same code in a browser without WebGPU | 1.5–2.1 | 11.2–11.7 |
 
-Measured before charges, blood and sparks. With those and the meadow, our code shows 1.3–1.9 at 60 fps, and an uncapped frame took 4.3–5.3 in an invisible window.
+Measured before charges, blood and sparks. With those, the painted ground and the filter, our code shows 1.7–2.0 at 60 fps, and an uncapped frame took 4.1–4.2 in an invisible window.
 
 Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in the same time, and three.js runs the same shaders on WebGL 2 where WebGPU is missing. The price is about 1 ms more processor time. Not tested: other computers.
 
@@ -59,11 +59,12 @@ Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in th
 - **Room for the newest:** they share one ring, and the oldest stains fade before they are replaced. With 200 knights the whole battle fits, with 2,000 the last 20 seconds or more.
 - **A new effect is one file** in the `effects` module, as long as it flies, falls, glows or stains. Smoke and dust that float need an addition to the shader.
 
-## How the meadow is drawn
+## How the ground and the colours are made
 
-- **Real triangles, no textures:** the floor is flat, and every triangle has one colour and seems to tilt a little. They grow with distance, so the whole world is about 20,000 triangles.
-- **Grass follows the camera:** 14,000 tufts are reused around the place the camera looks at, and thin out with distance. The graphics card does all of it.
-- **Cost:** two draw calls. With 2,000 knights an uncapped frame took 4.3–5.3 ms, and 4.3–5.2 with the textured ground it replaced.
+- **Two colours, no third:** the ground is one green with brown spots, and brush strokes only make them lighter. At the edge of a spot one colour runs into the other. Two patterns in two sizes each do all of it, on two triangles.
+- **The filter** draws the battle into a picture first, and then tints its shadows and its lights apart. It changes colours, not brightness, except that black gets a little colour too. It needs the WebGPU renderer, which also runs without WebGPU.
+- **All of it is in the style file.** The `tuner` module shows any values as sliders, so another game can tune its own.
+- **Cost:** nothing we can measure. With 2,000 knights an uncapped frame took 4.1–4.2 ms, and 4.0–4.2 with the meadow it replaced, which had no filter.
 
 ## Why no physics engine yet
 

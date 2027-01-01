@@ -9,12 +9,14 @@ import { materials } from '@barington/materials';
 import { createMeadow } from '@barington/meadow';
 import { createParticles } from '@barington/particles';
 import { createStage } from '@barington/stage';
-import { palettes } from '@barington/style';
+import { styles, type Style } from '@barington/style';
+import { createTuner } from '@barington/tuner';
 import { unitTypes } from '@barington/unit-types';
 import { createUnits } from '@barington/units';
 import type { Battle, BattleDeps } from './contract.ts';
 import { armyReach, paceOf, placeOf } from './armies.ts';
 import { createBlood } from './blood.ts';
+import { controlsFor } from './tuning.ts';
 
 /** Seconds per simulation step. Drawing happens in between, so movement stays smooth. */
 const STEP = 1 / 30;
@@ -26,7 +28,7 @@ const PARTICLES = 65536;
 const USUAL_HEIGHT = 900;
 const FALL: Actions['fall'] = 3;
 
-export function createBattle({ screen, write, rig, unitCount, surface }: BattleDeps): Battle {
+export function createBattle({ screen, write, rig, unitCount, surface, tuning }: BattleDeps): Battle {
   const movement = (name: string) => {
     const clip = rig.clips.find((one) => one.name === name);
     if (!clip) throw new Error(`the knight has no movement named ${name}`);
@@ -36,7 +38,7 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
     ready: movement('ready'), walk: movement('walk'), run: movement('run'), swing: movement('swing'), thrust: movement('thrust'), bash: movement('bash'),
     block: movement('block'), struck: movement('struck'), taunt: movement('taunt'), fall: movement('fall'),
   };
-  const palette = palettes.meadow, { knight } = unitTypes;
+  const style = styles.meadow, { palette } = style, { knight } = unitTypes;
 
   const units = createUnits({ capacity: unitCount });
   const crowd = createCrowd({ units: units.view });
@@ -48,7 +50,10 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
   const stage = createStage({ screen, palette, reach: armyReach(unitCount), ...(surface && { surface }) });
   const hud = createHud({ write });
   const clock = createClock({ stepSeconds: STEP });
-  const meadow = createMeadow({ palette, reach: armyReach(unitCount) });
+  const meadow = createMeadow(style);
+  const show = (look: Style) => { meadow.paint(look); screen.filter(look.filter); };
+  screen.filter(style.filter);
+  const tuner = tuning && createTuner({ ...tuning, groups: controlsFor(style, show) });
   stage.add(meadow.object);
   stage.add(figures.object);
   stage.add(particles.object);
@@ -92,6 +97,7 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
     },
 
     dispose() {
+      tuner?.dispose();
       meadow.dispose();
       figures.dispose();
       particles.dispose();

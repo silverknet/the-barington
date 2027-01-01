@@ -1,4 +1,5 @@
-interface Labelled {
+/** What every control has. */
+export interface Labelled {
   /** What the player reads. No two controls share one. */
   readonly label: string;
 }

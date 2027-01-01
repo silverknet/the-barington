@@ -15,6 +15,16 @@ function biggestStep(tile: Tile, edge: boolean): number {
   return most;
 }
 
+/** How much the pattern changes on average from each column to the next, and from each row to the next. The last of each is the seam. */
+function averageSteps(tile: Tile): readonly (readonly number[])[] {
+  const along = Array.from({ length: tile.size }, (_, i) => i);
+  const average = (step: (other: number) => number) => along.reduce((sum, other) => sum + step(other), 0) / tile.size;
+  return [
+    along.map((x) => average((y) => Math.abs(at(tile, x, y) - at(tile, x + 1, y)))),
+    along.map((y) => average((x) => Math.abs(at(tile, x, y) - at(tile, x, y + 1)))),
+  ];
+}
+
 for (const kind of kinds) {
   test(`${kind} fills the tile with values from 0 to 1`, () => {
     const { size, values } = drawPattern({ kind, size: 64 });
@@ -26,6 +36,8 @@ for (const kind of kinds) {
   test(`${kind} repeats without a seam`, () => {
     const tile = drawPattern({ kind, size: 64 });
     assert.ok(biggestStep(tile, true) <= biggestStep(tile, false) + 1e-6);
+    // Hard edges inside a pattern can hide a seam from the line above, but not from this one.
+    for (const steps of averageSteps(tile)) assert.ok((steps.at(-1) ?? NaN) <= Math.max(...steps.slice(0, -1)) + 1e-6, 'the seam stands out');
   });
 }
 

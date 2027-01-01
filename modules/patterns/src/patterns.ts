@@ -67,8 +67,26 @@ const hide: Surface = (u, v) => {
   return clamp(Math.min(1, (second - first) * 2.6) * 0.75 + layers(u, v, 4, 3, 13) * 0.3);
 };
 
-/** Earth and tufts at every size. */
-const soil: Surface = (u, v) => clamp((layers(u, v, 4, 5, 21) - 0.5) * 1.9 + 0.5);
+/** Round, soft hills and hollows. */
+const clouds: Surface = (u, v) => clamp((layers(u, v, 6, 2, 21) - 0.5) * 1.2 + 0.5);
+
+/** Strokes of a wide brush that lie over each other, more or less in one direction. */
+const strokes: Surface = (u, v) => {
+  const count = 10;
+  const x = u * count, y = v * count;
+  let top = 0, tone = 0;
+  for (let row = Math.floor(y) - 2; row <= Math.floor(y) + 2; row++) for (let column = Math.floor(x) - 2; column <= Math.floor(x) + 2; column++) {
+    const cx = (column + count) % count, cy = (row + count) % count;
+    const turn = (chance(cx, cy, 31) - 0.5) * 1.2, dx = x - column - chance(cx, cy, 32), dy = y - row - chance(cx, cy, 33);
+    const along = dx * Math.cos(turn) + dy * Math.sin(turn), across = dy * Math.cos(turn) - dx * Math.sin(turn);
+    // Rounded at the ends, and thinner paint towards the edges.
+    const cover = (1 - Math.hypot(along / 1.2, across / 0.42) ** 3) * (0.35 + 0.65 * chance(cx, cy, 34));
+    if (cover <= top) continue;
+    top = cover;
+    tone = chance(cx, cy, 35) * (0.86 + 0.14 * Math.sin(across * 42 + cx)) * Math.min(1, cover * 5);
+  }
+  return clamp(tone);
+};
 
 const plain: Surface = () => 0.5;
 
@@ -79,7 +97,8 @@ const surfaceOf = (kind: PatternRequest['kind']): Surface => {
     case 'rings': return rings;
     case 'weave': return weave;
     case 'hide': return hide;
-    case 'soil': return soil;
+    case 'clouds': return clouds;
+    case 'strokes': return strokes;
   }
 };
 

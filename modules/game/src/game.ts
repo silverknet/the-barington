@@ -3,7 +3,7 @@ import { createHud } from '@barington/hud';
 import { createMovement } from '@barington/movement';
 import { createPatrol } from '@barington/patrol';
 import { createRender } from '@barington/render';
-import { palettes } from '@barington/style';
+import { styles } from '@barington/style';
 import { createUnits } from '@barington/units';
 import type { Game, GameDeps } from './contract.ts';
 import { routeOf, speedOf } from './routes.ts';
@@ -15,7 +15,7 @@ export function createGame({ screen, write, unitCount }: GameDeps): Game {
   const units = createUnits({ capacity: unitCount });
   const movement = createMovement({ units: units.view });
   const patrol = createPatrol({ units: units.view, positions: movement.positions, move: movement.move });
-  const render = createRender({ units: units.view, positions: movement.positions, screen, palette: palettes.meadow });
+  const render = createRender({ units: units.view, positions: movement.positions, screen, palette: styles.meadow.palette });
   const hud = createHud({ write });
   const clock = createClock({ stepSeconds: STEP });
 
