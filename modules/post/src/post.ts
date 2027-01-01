@@ -26,8 +26,6 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
   const made: { glow?: ReturnType<typeof createGlow>; occlusion?: ReturnType<typeof createOcclusion>; focus?: ReturnType<typeof createFocus> } = {};
   /** The last step, for every set of effects that was ever on together. */
   const endings = new Map<string, Pass>();
-  /** Samples of depth in each pixel. WebGL keeps only one of them. */
-  const samples = 'isWebGPUBackend' in renderer.backend ? renderer.samples : 1;
   const strengths = { glow: uniform(0), occlusion: uniform(0), sharpness: uniform(0), fringe: uniform(0), vignette: uniform(0), grain: uniform(0) };
   const step = uniform(new Vector2()), moment = uniform(0), coarse = uniform(1), size = new Vector2();
   let filter = first, pictures = 0, baked: Filter['colours'] | undefined;
@@ -53,7 +51,7 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
       colour = a.add(b).add(c).add(d).mul(share).add(colour).div(share.mul(4).add(1)).max(0);
     }
     if (on.has('occlusion')) colour = colour.mul(open);
-    if (on.has('focus') && made.focus) colour = made.focus.mixInto(colour, here, open, samples);
+    if (on.has('focus') && made.focus) colour = made.focus.mixInto(colour, here, open);
     if (on.has('glow') && made.glow) colour = colour.add(made.glow.at(here).mul(strengths.glow));
     if (on.has('vignette')) colour = colour.mul(mix(1, DARKEST_CORNER, smoothstep(0.3, 1.15, fromMiddle.length().mul(2)).mul(strengths.vignette)));
     let shown = table.show(colour);

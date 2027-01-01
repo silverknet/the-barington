@@ -1,5 +1,5 @@
-import { NearestFilter, type Texture } from 'three';
-import { float, Fn, If, int, Loop, luminance, max, min, mix, smoothstep, sqrt, texture, uniform, uv, vec2, vec3, vec4, vertexStage } from 'three/tsl';
+import type { Texture } from 'three';
+import { float, Fn, If, int, Loop, luminance, max, min, mix, outputStruct, smoothstep, sqrt, texture, uniform, uv, vec2, vec3, vec4, vertexStage } from 'three/tsl';
 import { Vector2, type Node, type WebGPURenderer } from 'three/webgpu';
 import type { Focus } from '@barington/style';
 import type { Eye } from './eye.ts';
@@ -14,8 +14,12 @@ const ROWS = 480;
 const USUAL_SLOPE = 0.3153;
 /** Blur that counts as none, as a share of the widest. */
 const NONE = 0.02;
-/** Places that look for blur that comes from elsewhere. */
-const PROBES = 8;
+/** Rings of places that look for blur that comes from elsewhere: how far away, as a share of the widest blur, and how many places. */
+const PROBES: readonly (readonly [number, number])[] = Object.freeze([[0.95, 8], [0.6, 5], [0.3, 3]] as const);
+/** A pixel knows enough about the blur around it once it found a share of one divided by this. */
+const ENOUGH = 50;
+/** From this blur on, in pixels of the small picture, only that one counts. */
+const WIDE = 1.25;
 /** How soft the rim of a disc is, in pixels of the small picture. */
 const SOFT = 1;
 /** The turn between two places that spreads them over a disc, as in a sunflower. */
@@ -32,9 +36,7 @@ export type ShadeAt = (place: Node<'vec2'>) => Node<'float'>;
 
 /** Depth of field. It does as much as the blur needs: nothing for what is sharp, and more the wider it gets. */
 export function createFocus(renderer: WebGPURenderer, eye: Eye, light: Texture) {
-  const lens = createLens(renderer, eye), blurred = createPicture();
-  /** Read by whole pixels, as halfway between something sharp and something blurred there is nothing true. */
-  const ready = createPicture({ minFilter: NearestFilter, magFilter: NearestFilter });
+  const lens = createLens(renderer, eye), ready = createPicture(), blurred = createPicture({ count: 2 });
   const depth = uniform(0), sparkle = uniform(0), pixel = uniform(new Vector2()), texel = uniform(new Vector2()), inner = uniform(new Vector2()), outer = uniform(new Vector2()), quarter = uniform(new Vector2());
   /** The widest blur in pixels of the picture, and of the small one. And how many pixels fit into a small one. */
   const pixels = uniform(0), texels = uniform(1), times = uniform(1);
@@ -48,7 +50,7 @@ export function createFocus(renderer: WebGPURenderer, eye: Eye, light: Texture) 
   const calmest = (list: readonly Node<'float'>[]) => list.slice(1).reduce((least: Node<'float'>, one) => min(least, one.abs()), list[0].abs());
   const near = (picture: Texture, place: Node<'vec2'>) => texture(picture, place).level(int(0));
   /** From 0 to 1, how much of a blur comes from the small picture. */
-  const bigness = (wide: Node<'float'>) => smoothstep(times.mul(0.75), times.mul(1.25), wide);
+  const bigness = (wide: Node<'float'>) => smoothstep(times.mul(0.75), times.mul(WIDE), wide);
 
   /** Small. Where something sharp is next to something blurred, only the blurred counts, or sharp things would get a rim. */
   const prepare = (shadeAt?: ShadeAt) => Fn(() => {
@@ -71,71 +73,72 @@ export function createFocus(renderer: WebGPURenderer, eye: Eye, light: Texture) 
   })();
 
   /**
-   * Mixes what is around, each as far as it is blurred. Alpha is 0 where nothing around is blurred, so there is nothing to show.
-   * From 1 to 2 it is how much something near also covers what is sharp behind it.
+   * Mixes what is around, each as far as it is blurred, into two pictures: what lies in front of everything sharp, and what is behind it.
+   * Alpha is how much of the place the first one covers, and how much the second one knows, up to 2 where everything is so blurred that only it counts. Both colours are already multiplied by it.
    * Every pixel reads only every second one. Any four neighbours together read each exactly once, so showing them together gives even discs.
    */
-  const gather = Fn(() => {
+  const ahead = vec4(0).toVar(), behind = vec4(0).toVar(), gather = Fn(() => {
     const here = near(ready.texture, uv()).toVar(), own = here.a.abs().mul(texels).toVar(), isNear = here.a.lessThan(-NONE).toVar();
     const reach = own.toVar();
-    for (let i = 0; i < PROBES; i++) {
-      const way = vec2(Math.cos(i * SUNFLOWER), Math.sin(i * SUNFLOWER)).mul(Math.sqrt((i + 1) / PROBES)).mul(texels).toVar(), size = near(ready.texture, uv().add(way.mul(texel))).a.abs().mul(texels).toVar();
-      reach.assign(max(reach, size.greaterThan(way.length().mul(0.9)).select(size, 0)));
+    for (const [away, places] of PROBES) for (let i = 0; i < places; i++) {
+      const angle = (i / places + away) * Math.PI * 2, there = near(ready.texture, uv().add(vec2(Math.cos(angle), Math.sin(angle)).mul(texels).mul(away).mul(texel))).a.toVar();
+      // What is near may cover this place even if it is less blurred than it is far from here: there may be more of it in between.
+      reach.assign(max(reach, there.lessThan(-NONE).or(there.greaterThan(away * 0.9)).select(there.abs().mul(texels), 0)));
     }
     /** The light of one pixel at this distance, from a disc this wide. All of its pixels together give one. */
     const shareOf = (far: Node<'float'>, size: Node<'float'>) => smoothstep(far.sub(SOFT), far.add(SOFT), size).div(size.mul(size).mul(Math.PI / 4).max(1));
-    const knows = own.mul(2).clamp(0, 1).toVar(), result = vec4(here.rgb.mul(knows), knows).toVar();
+    const knows = own.mul(2).clamp(0, 1).toVar();
+    ahead.assign(vec4(0));
+    behind.assign(vec4(here.rgb, 1).mul(knows));
     If(reach.greaterThan(0.5), () => {
       // What is behind something does not spill over it much further than that is blurred itself.
       const limit = mix(texels, own.mul(2), smoothstep(0, 1, own)).toVar(), rim = reach.add(SOFT).toVar(), rows = int(rim.div(2)).toVar();
-      const front = vec3(0).toVar(), fronts = float(0).toVar(), back = here.rgb.mul(knows).mul(1e-3).toVar(), backs = knows.mul(1e-3).toVar();
+      const front = vec4(0).toVar(), back = vec4(here.rgb, 1).mul(knows).mul(1e-3).toVar();
       Loop({ start: rows.negate(), end: rows, type: 'int', condition: '<=' }, ({ i: row }) => {
         const y = float(row).mul(2).toVar(), columns = int(sqrt(rim.mul(rim).sub(y.mul(y)).max(0)).div(2)).toVar();
         Loop({ start: columns.negate(), end: columns, type: 'int', condition: '<=' }, ({ i: column }) => {
           const way = vec2(float(column).mul(2), y).toVar(), far = way.length().toVar(), there = near(ready.texture, uv().add(way.mul(texel))).toVar(), size = there.a.mul(texels).toVar();
-          If(there.a.lessThan(-NONE), () => {
-            const share = shareOf(far, size.negate()).toVar();
-            front.addAssign(there.rgb.mul(share));
-            fronts.addAssign(share);
-          }).Else(() => {
+          If(there.a.lessThan(-NONE), () => { front.addAssign(vec4(there.rgb, 1).mul(shareOf(far, size.negate()))); }).Else(() => {
             // Behind something near and blurred, everything around shows through its edge. Otherwise only what is blurred itself.
-            const share = isNear.select(shareOf(far, own), there.a.greaterThan(NONE).select(shareOf(far, min(size, limit)), 0)).toVar();
-            back.addAssign(there.rgb.mul(share));
-            backs.addAssign(share);
+            back.addAssign(vec4(there.rgb, 1).mul(isNear.select(shareOf(far, own), there.a.greaterThan(NONE).select(shareOf(far, min(size, limit)), 0))));
           });
         });
       });
-      const cover = fronts.min(1).toVar(), behind = back.div(backs.max(1e-5)).toVar(), before = fronts.greaterThan(0).select(front.div(fronts.max(1e-5)), behind).toVar();
-      const shown = isNear.select(backs.greaterThan(0.01).select(cover, 1), mix(1, cover, bigness(own.mul(times)))), found = max(knows, fronts.add(backs).min(1)).toVar();
-      result.assign(vec4(mix(behind, before, shown).mul(found), found.add(cover.mul(smoothstep(0.5, 1.5, reach)))));
+      const cover = isNear.select(front.a.div(front.a.add(back.a).max(1e-5)), front.a.min(1)).mul(bigness(reach.mul(times)));
+      ahead.assign(front.div(front.a.max(1e-5)).mul(cover));
+      behind.assign(back.div(back.a.max(1e-5)).mul(max(knows, back.a.mul(ENOUGH).min(1))));
     });
-    return result;
+    behind.mulAssign(own.greaterThan(WIDE).select(2, 1));
+    return ahead;
   });
-  const gathers = createPass(renderer, gather()), prepares = new Map<boolean, Pass>();
+  const gathers = createPass(renderer, outputStruct(gather(), behind)), prepares = new Map<boolean, Pass>();
 
   return {
     /** The light with what is out of focus blurred: a little straight from the sharp picture, and more from the small one. */
-    mixInto: (sharp: Node<'vec3'>, place: Node<'vec2'>, shade: Node<'float'>, samples: number): Node<'vec3'> => Fn(() => {
-      const result = sharp.toVar(), cover = near(blurred.texture, place).a.sub(1).toVar();
-      // Where the small picture knows of no blur at all, there is nothing to do.
-      If(cover.greaterThan(-0.999), () => {
-        const neighbours = [vec2(0, 0), vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1)];
-        const seen = samples > 1 ? Array.from({ length: samples }, (_, i) => blurAt(eye.distanceAt(place, i)).toVar()) : neighbours.map((way) => blurAt(eye.distanceAt(place.add(way.mul(pixel)))).toVar());
+    mixInto: (sharp: Node<'vec3'>, place: Node<'vec2'>, shade: Node<'float'>): Node<'vec3'> => Fn(() => {
+      const result = sharp.toVar(), [fore, rear] = blurred.textures, cover = near(fore, place).a.toVar(), known = near(rear, place).a.toVar(), big = known.greaterThan(1.99).select(float(1), 0).toVar();
+      // Half a pixel of the small picture to every side, so that four neighbours count the same.
+      const soften = (picture: Texture) => [vec2(-0.5, -0.5), vec2(0.5, -0.5), vec2(-0.5, 0.5), vec2(0.5, 0.5)].reduce((sum: Node<'vec4'>, way) => sum.add(near(picture, place.add(way.mul(pixel).mul(times))).div(4)), vec4(0)).toVar();
+      // Reading depth is slow, so only where a little blur, or the edge of something, is possible.
+      If(cover.add(known).greaterThan(0).and(known.lessThanEqual(1.99)), () => {
+        const seen = [vec2(0, 0), vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1)].map((way) => blurAt(eye.distanceAt(place.add(way.mul(pixel)))).toVar());
         // The edge of something near is as blurred as that is. Any other edge is as sharp as the sharper side.
         const nearest = seen.slice(1).reduce((least: Node<'float'>, one) => min(least, one), seen[0]).toVar();
-        const wide = nearest.lessThan(-NONE).select(nearest.negate(), calmest(seen)).mul(pixels).toVar(), big = bigness(wide).toVar(), amount = max(big, cover).toVar();
+        const wide = nearest.lessThan(-NONE).select(nearest.negate(), calmest(seen)).mul(pixels).toVar();
+        big.assign(bigness(wide));
         If(wide.greaterThan(0.4).and(big.lessThan(1)), () => {
           let sum: Node<'vec3'> = vec3(0);
           for (let i = 0; i < SLIGHT; i++) sum = sum.add(near(light, place.add(vec2(Math.cos(i * SUNFLOWER), Math.sin(i * SUNFLOWER)).mul(Math.sqrt((i + 0.5) / SLIGHT)).mul(wide).mul(pixel))).rgb);
           result.assign(mix(result, sum.div(SLIGHT).mul(shade), smoothstep(0.4, 1, wide)));
         });
-        If(amount.greaterThan(0.004), () => {
-          // Half a pixel of the small picture to every side, so that four neighbours count the same.
-          let soft: Node<'vec4'> = vec4(0);
-          for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) soft = soft.add(near(blurred.texture, place.add(vec2(x, y).mul(pixel).mul(times))).div(4));
-          const shown = soft.toVar(), known = shown.a.min(1).toVar();
-          result.assign(mix(result, shown.rgb.div(known.max(1e-3)), max(big.mul(known.mul(4).min(1)), shown.a.sub(1))));
-        });
+      });
+      If(big.greaterThan(0), () => {
+        const back = soften(rear);
+        result.assign(mix(result, back.rgb.div(back.a.max(1e-3)), big.mul(back.a.mul(4).min(1))));
+      });
+      If(cover.greaterThan(0), () => {
+        const front = soften(fore);
+        result.assign(result.mul(front.a.oneMinus()).add(front.rgb));
       });
       return result;
     })(),

@@ -13,9 +13,9 @@ const rig = {
 };
 
 function setUp(unitCount: number, clipsOf = rig) {
-  const filters: Filter[] = [], calls: { drawn: number; scene?: Scene; camera?: Camera; readonly filters: Filter[] } = { drawn: 0, filters };
+  const filters: Filter[] = [], calls: { drawn: number; seconds: number; scene?: Scene; camera?: Camera; readonly filters: Filter[] } = { drawn: 0, seconds: 0, filters };
   const texts: string[] = [];
-  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, filter(look: Filter) { calls.filters.push(look); }, draw(scene: Scene, camera: Camera) { calls.drawn++; calls.scene = scene; calls.camera = camera; }, dispose() {} };
+  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, filter(look: Filter) { calls.filters.push(look); }, draw(scene: Scene, camera: Camera, seconds: number) { calls.drawn++; calls.seconds += seconds; calls.scene = scene; calls.camera = camera; }, dispose() {} };
   const battle = createBattle({ screen, write: (text) => { texts.push(text); }, rig: clipsOf, unitCount });
   let now = 0;
   const run = (seconds: number) => { for (const end = now + seconds * 1000; now < end; now += 1000 / 30) battle.frame(now); };
@@ -44,6 +44,7 @@ test('draws once per frame and shows how many units there are', () => {
   const { calls, run, standing } = setUp(40);
   run(1);
   assert.ok(calls.drawn >= 30 && calls.drawn <= 31);
+  assert.ok(Math.abs(calls.seconds - 1) < 0.05, `${calls.seconds} seconds passed in the picture`);
   assert.equal(standing(), 40);
 });
 
