@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Walking units</title>
+  <meta name="description" content="2,000 simple units, to compare WebGL with WebGPU.">
+  <meta name="link" title="On WebGPU" content="?backend=webgpu">
+  <meta name="link" title="5,000 on WebGPU" content="?backend=webgpu&amp;units=5000">
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f24; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    pre { position: fixed; top: 12px; left: 12px; margin: 0; padding: 10px 12px; border-radius: 6px; background: #000a; color: #fff; font: 12px/1.5 ui-monospace, monospace; pointer-events: none; }
+    pre:empty { display: none; }
+  </style>
+</head>
+<body>
+  <canvas></canvas>
+  <pre></pre>
+  <!-- Connects the game to a real browser. Try ?backend=webgpu&units=5000 -->
+  <script type="module">
+    import { createGame } from '@barington/game';
+    import { createScreen } from '@barington/screen';
+
+    const options = new URLSearchParams(location.search);
+    const hud = document.querySelector('pre');
+    const screen = createScreen({
+      canvas: document.querySelector('canvas'),
+      backend: options.get('backend') === 'webgpu' ? 'webgpu' : 'webgl',
+    });
+    const resize = () => screen.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
+    addEventListener('resize', resize);
+    resize();
+    await screen.ready;
+
+    const game = createGame({
+      screen,
+      write: (text) => { hud.textContent = `${screen.backend}\n${text}`; },
+      unitCount: Number(options.get('units') ?? 2000),
+    });
+    const frame = (now) => { game.frame(now); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

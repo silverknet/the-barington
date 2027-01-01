@@ -14,7 +14,7 @@ const BACKENDS = ['webgl', 'webgpu'] as const;
 const [scene, count] = process.argv[2] === 'battle' ? ['battle', process.argv[3]] as const : ['units', process.argv[2]] as const;
 const units = Number(count ?? 2000);
 /** The battle warms up until the armies have met, so it gets fewer rounds. */
-const { page: path, rounds: ROUNDS, warmUpMs: WARM_UP_MS } = { units: { page: '', rounds: 3, warmUpMs: 1000 }, battle: { page: 'battle.html', rounds: 2, warmUpMs: 5000 } }[scene];
+const { page: path, rounds: ROUNDS, warmUpMs: WARM_UP_MS } = { units: { page: 'units.html', rounds: 3, warmUpMs: 1000 }, battle: { page: 'battle.html', rounds: 2, warmUpMs: 5000 } }[scene];
 const MEASURE_MS = 1500;
 /** Stops everything, Chrome included, if something hangs. */
 const LONGEST_MS = 90_000;
@@ -65,7 +65,7 @@ setTimeout(() => { console.error('Stopped: took too long.'); process.exit(1); },
 
 const root = join(import.meta.dirname, '..');
 const outDir = mkdtempSync(join(tmpdir(), 'barington-'));
-await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true, rolldownOptions: { input: [join(root, 'index.html'), join(root, 'battle.html')] } } });
+await build({ root, logLevel: 'error', build: { outDir, emptyOutDir: true, rolldownOptions: { input: [join(root, 'units.html'), join(root, 'battle.html')] } } });
 const server = await preview({ root, logLevel: 'error', preview: { port: 0 }, build: { outDir } });
 
 const measure = (backend: string, uncapped: boolean) => {

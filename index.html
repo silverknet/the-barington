@@ -6,38 +6,41 @@
   <title>the-barington</title>
   <link rel="icon" href="data:,">
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f24; }
-    canvas { display: block; width: 100vw; height: 100vh; }
-    pre { position: fixed; top: 12px; left: 12px; margin: 0; padding: 10px 12px; border-radius: 6px; background: #000a; color: #fff; font: 12px/1.5 ui-monospace, monospace; pointer-events: none; }
-    pre:empty { display: none; }
+    html { background: #1b1f24; color: #e8e6e1; font: 15px/1.5 ui-monospace, monospace; }
+    body { max-width: 640px; margin: 0 auto; padding: 12vh 24px; }
+    h1 { margin: 0 0 32px; font-size: 15px; font-weight: normal; opacity: .6; }
+    article { position: relative; margin: 0 0 12px; padding: 20px 24px; border-radius: 8px; background: #262b31; }
+    article:hover { background: #2f353c; }
+    h2 { margin: 0; font-size: 22px; }
+    h2 a { color: inherit; text-decoration: none; }
+    /* The whole card is a link, and the smaller links lie on top of it. */
+    h2 a::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+    a:focus-visible, h2 a:focus-visible::after { outline: 2px solid #8fc06a; outline-offset: 2px; }
+    h2 a:focus-visible { outline: none; }
+    p { margin: 4px 0 0; opacity: .75; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    nav a { position: relative; padding: 4px 10px; border-radius: 4px; background: #ffffff1a; color: inherit; text-decoration: none; }
+    nav a:hover { background: #8fc06a; color: #1b1f24; }
+    nav:empty { display: none; }
   </style>
 </head>
 <body>
-  <canvas></canvas>
-  <pre></pre>
-  <!-- Connects the game to a real browser. Try ?backend=webgpu&units=5000 -->
+  <h1>the-barington</h1>
+  <!-- Lists every page in this folder. What it shows about a page stands in the head of that page. -->
   <script type="module">
-    import { createGame } from '@barington/game';
-    import { createScreen } from '@barington/screen';
-
-    const options = new URLSearchParams(location.search);
-    const hud = document.querySelector('pre');
-    const screen = createScreen({
-      canvas: document.querySelector('canvas'),
-      backend: options.get('backend') === 'webgpu' ? 'webgpu' : 'webgl',
-    });
-    const resize = () => screen.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
-    addEventListener('resize', resize);
-    resize();
-    await screen.ready;
-
-    const game = createGame({
-      screen,
-      write: (text) => { hud.textContent = `${screen.backend}\n${text}`; },
-      unitCount: Number(options.get('units') ?? 2000),
-    });
-    const frame = (now) => { game.frame(now); requestAnimationFrame(frame); };
-    requestAnimationFrame(frame);
+    const pages = import.meta.glob(['/*.html', '!/index.html'], { query: '?raw', import: 'default', eager: true });
+    const add = (to, name, text = '') => {
+      const element = to.appendChild(document.createElement(name));
+      element.textContent = text;
+      return element;
+    };
+    for (const [file, text] of Object.entries(pages)) {
+      const page = new DOMParser().parseFromString(text, 'text/html'), card = add(document.body, 'article');
+      add(add(card, 'h2'), 'a', page.title || file).href = file;
+      add(card, 'p', page.querySelector('meta[name="description"]')?.content);
+      const more = add(card, 'nav');
+      for (const link of page.querySelectorAll('meta[name="link"]')) add(more, 'a', link.title).href = file + link.content;
+    }
   </script>
 </body>
 </html>
