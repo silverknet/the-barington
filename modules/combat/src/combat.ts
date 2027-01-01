@@ -18,7 +18,7 @@ export function createCombat(deps: CombatDeps): Combat {
   const fighters = createFighters(deps);
   const { alive, places, now, lineUp, lasts, lands, teams, action, begun, clock, landed, manner, enlisted, enemy, wait, since, shy, eager, fights,
     become, aimAt, forget, halt, lookAround, distanceOf, enlist } = fighters;
-  const blows = createBlows(fighters), { land } = blows;
+  const blows = createBlows(fighters), { land, hits } = blows;
   const { hearsCall, charge } = createCharges(fighters, blows);
   const { attack, chooseFootwork } = createDuels(fighters, blows);
   const { approach, tryTheSide } = createPatience(fighters);
@@ -63,6 +63,7 @@ export function createCombat(deps: CombatDeps): Combat {
 
   return {
     actions: { action, begun },
+    hits,
     teams,
 
     enlist(command) {
@@ -74,6 +75,7 @@ export function createCombat(deps: CombatDeps): Combat {
       const { end } = units;
       now.steps++;
       now.seconds += dt;
+      hits.count = 0;
       lineUp.list(end, places.x, places.z, teams, fights);
       for (let i = 0; i < end; i++) {
         if (enlisted[i] !== 1) continue;

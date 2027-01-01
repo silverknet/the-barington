@@ -43,6 +43,8 @@ Fighting knights with skeletons, shadows and generated materials, same computer 
 | WebGPU | 1.9–2.2 | 3.8 |
 | The same code in a browser without WebGPU | 1.5–2.1 | 11.2–11.7 |
 
+Measured before charges, blood and sparks. With those, our code shows 1.3–1.9 at a steady 60 fps. The uncapped frame is not measured again yet.
+
 Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in the same time, and three.js runs the same shaders on WebGL 2 where WebGPU is missing. The price is about 1 ms more processor time. Not tested: other computers.
 
 ## How the knights are drawn
@@ -50,6 +52,12 @@ Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in th
 - **Skeletons on the graphics card:** all poses are worked out once, when the model loads, and stored in a texture. A unit is only a place, a direction and two rows in that texture. So 2,000 skeletons cost 4 draw calls, but limbs cannot react freely, such as a foot that finds a slope.
 - **Three versions of the model:** about 4,300, 1,400 and 400 triangles, chosen by height on the screen.
 - **Each point follows one bone:** right for armour plates. Soft bodies, such as animals, need more.
+
+## How blood and sparks are drawn
+
+- **Written once:** our code stores where and when a drop began. The graphics card works out its flight, its landing and its stain from that, so 65,536 of them are one draw call and cost our code nothing after their first frame.
+- **Room for the newest:** they share one ring, and the oldest stains fade before they are replaced. With 200 knights the whole battle fits, with 2,000 the last 20 seconds or more.
+- **A new effect is one file** in the `effects` module, as long as it flies, falls, glows or stains. Smoke and dust that float need an addition to the shader.
 
 ## Why no physics engine yet
 

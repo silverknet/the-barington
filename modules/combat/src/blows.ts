@@ -1,4 +1,5 @@
 import { chance } from '@barington/chance';
+import type { HitsView } from './contract.ts';
 import { ACTIONS, MANNERS, type Fighters } from './fighters.ts';
 
 /** What a way to strike does to the one it hits. */
@@ -45,13 +46,24 @@ export function createBlows(fighters: Fighters) {
   const { places, orders, now, health, damage, reach, action, begun, manner, enemy, wait, shy, eager, begin, become, aimAt, halt, fall, endCharge,
     looksAt } = fighters;
 
+  // Nobody hits more than twice in a step: once at the end of a blow, and once by running into someone.
+  const most = health.length * 2;
+  const victim = new Uint32Array(most), towardsX = new Float32Array(most), towardsZ = new Float32Array(most), cost = new Float32Array(most), stopped = new Uint8Array(most);
+  const hits = { count: 0, victim, towardsX, towardsZ, damage: cost, blocked: stopped } satisfies HitsView;
+
   /** Hits someone and pushes it in a direction, one metre long. */
   const strike = (unit: number, other: number, blow: Blow, pushX: number, pushZ: number) => {
     const { facingX, facingZ } = places;
     const blocked = action[other] === ACTIONS.block && !blow.breaks, metres = blocked ? HOLDS_GROUND : blow.push * (0.75 + chance(other, now.steps, HIT) * 0.5);
     orders.shove({ unit: other, byX: pushX * metres, byZ: pushZ * metres });
     const harder = blocked ? BLOCKED : facingX[other] * pushX + facingZ[other] * pushZ > NOTICES ? FROM_BEHIND : 1;
-    health[other] -= damage[unit] * blow.damage * harder * (1 + HITS_VARY * (2 * chance(unit, begun[unit], HIT) - 1));
+    const lost = damage[unit] * blow.damage * harder * (1 + HITS_VARY * (2 * chance(unit, begun[unit], HIT) - 1)), at = hits.count++;
+    victim[at] = other;
+    towardsX[at] = pushX;
+    towardsZ[at] = pushZ;
+    cost[at] = lost;
+    stopped[at] = blocked ? 1 : 0;
+    health[other] -= lost;
     if (health[other] <= 0) { eager[unit] = 4 + chance(unit, begun[unit], TRIUMPH) * 4; shy[unit] = 0; return fall(other); }
     // Whoever holds a blow strikes back at once.
     if (blocked) { wait[other] = 0; return; }
@@ -82,5 +94,5 @@ export function createBlows(fighters: Fighters) {
     return true;
   };
 
-  return { strike, land, defend };
+  return { strike, land, defend, hits };
 }

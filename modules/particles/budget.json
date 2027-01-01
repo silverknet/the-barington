@@ -1,1 +1,1 @@
-{ "capacity": 32768, "bursts": 20, "count": 12, "stepMs": 0.05 }
+{ "capacity": 65536, "bursts": 20, "count": 12, "stepMs": 0.05 }

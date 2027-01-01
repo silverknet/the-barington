@@ -53,10 +53,11 @@ test('never shows more than there is room for, and makes room by replacing the o
 });
 
 test('a burst that is bigger than all the room fills it, and the next one still works', () => {
-  const { particles, burst, shown } = setUp(20);
+  const { particles, burst, shown, sent } = setUp(20);
   burst(75);
   particles.step(0.1);
   assert.equal(shown().length, 20);
+  for (const which of sent()) assert.deepEqual(which, Array.from({ length: 20 }, (_, i) => i));
   burst(5, { x: -9 });
   particles.step(0.1);
   assert.equal(shown().filter((numbers) => numbers.includes(-9)).length, 5);
@@ -99,6 +100,11 @@ test('no two are alike', () => {
 test('lies in the shade like the ground it lies on, but casts none', () => {
   const { mesh } = setUp(10);
   assert.ok(mesh.receiveShadow && !mesh.castShadow);
+});
+
+test('the clear corners of one do not hide another behind it', () => {
+  const { material } = setUp(10).mesh;
+  assert.ok(material instanceof Material && material.transparent && !material.depthWrite);
 });
 
 test('three.js does not hide particles by guessing where they are', () => {

@@ -4,7 +4,7 @@ export interface Effect {
   readonly colour: string;
   /** How much of that colour shines by itself, from 0 to 1. The sun lights the rest. */
   readonly glow: number;
-  /** Metres across in the air, for the biggest ones. */
+  /** Metres across in the air, for the biggest ones. The faster it flies, the longer it looks. */
   readonly size: number;
   /** Metres per second at the start, for the quickest ones. */
   readonly speed: number;

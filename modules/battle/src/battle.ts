@@ -2,20 +2,25 @@ import { createAnimator } from '@barington/animator';
 import { createClock } from '@barington/clock';
 import { createCombat, type Actions } from '@barington/combat';
 import { createCrowd } from '@barington/crowd';
+import { effects } from '@barington/effects';
 import { createFigures } from '@barington/figures';
 import { createHud } from '@barington/hud';
 import { materials } from '@barington/materials';
+import { createParticles } from '@barington/particles';
 import { createStage } from '@barington/stage';
 import { palettes } from '@barington/style';
 import { unitTypes } from '@barington/unit-types';
 import { createUnits } from '@barington/units';
 import type { Battle, BattleDeps } from './contract.ts';
 import { armyReach, paceOf, placeOf } from './armies.ts';
+import { createBlood } from './blood.ts';
 
 /** Seconds per simulation step. Drawing happens in between, so movement stays smooth. */
 const STEP = 1 / 30;
 /** Seconds that a fallen knight stays on the field. */
 const LIE = 12;
+/** Drops, stains and sparks at once. A battle of 200 fits completely. With 2,000, stains last at least 20 seconds. */
+const PARTICLES = 65536;
 /** Pixels, for when nobody says how tall the picture is. */
 const USUAL_HEIGHT = 900;
 const FALL: Actions['fall'] = 3;
@@ -37,10 +42,13 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
   const combat = createCombat({ units: units.view, places: crowd.view, orders: crowd, remove: units.remove, timings: movements, lieSeconds: LIE });
   const animator = createAnimator({ units: units.view, places: crowd.view, actions: combat.actions, movements, walkSpeed: rig.walkSpeed, runSpeed: rig.runSpeed });
   const figures = createFigures({ units: units.view, places: crowd.view, poses: animator.poses, teams: combat.teams, palette, rig, materials });
+  const particles = createParticles({ effects, capacity: PARTICLES });
+  const bleed = createBlood({ hits: combat.hits, action: combat.actions.action, places: crowd.view, burst: particles.burst });
   const stage = createStage({ screen, palette, reach: armyReach(unitCount), ...(surface && { surface }) });
   const hud = createHud({ write });
   const clock = createClock({ stepSeconds: STEP });
   stage.add(figures.object);
+  stage.add(particles.object);
   stage.addShadows(figures.shadows);
 
   for (let i = 0; i < unitCount; i++) {
@@ -66,11 +74,13 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
       clock.tick(now);
       for (let step = 0; step < clock.steps; step++) {
         combat.step(STEP);
+        bleed();
         crowd.step(STEP);
         figures.step(STEP);
         count();
       }
       animator.step(clock.seconds);
+      particles.step(clock.seconds);
       stage.moveCamera();
       figures.update({ between: clock.between, camera: stage.camera, height: surface?.clientHeight ?? USUAL_HEIGHT });
       stage.draw();
@@ -80,6 +90,7 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
 
     dispose() {
       figures.dispose();
+      particles.dispose();
       stage.dispose();
     },
   };

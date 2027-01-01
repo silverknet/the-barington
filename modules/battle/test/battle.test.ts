@@ -93,6 +93,24 @@ test('blood flies from the knights that are hit, and never from nowhere', () => 
   assert.ok(before > 200, `${before} in total`);
 });
 
+test('shields throw sparks, worse hits bleed more, and only the fallen leave a pool', () => {
+  const { battle, run, particles } = setUp(40);
+  run(45);
+  const fallen = 40 - Array.from(battle.standing).reduce((sum, count) => sum + count);
+  const { count, lists: [starts = [], flights = []] } = particles();
+  /** How many of an effect began at the same place, for every place. Effects are numbered in the order of their list. */
+  const burstsOf = (effect: number) => {
+    const bursts = new Map<string, number>();
+    for (let k = 0; k < count; k++) if (Math.floor(flights[k * 4 + 3] ?? NaN) === effect) { const place = starts.slice(k * 4, k * 4 + 4).join(); bursts.set(place, (bursts.get(place) ?? 0) + 1); }
+    return [...bursts.values()];
+  };
+  const [blood, pools, sparks] = [burstsOf(0), burstsOf(1), burstsOf(2)];
+  assert.ok(fallen > 10);
+  assert.equal(pools.length, fallen);
+  assert.ok(new Set(blood).size > 5 && Math.max(...blood) > 2 * Math.min(...blood), `bursts of ${[...new Set(blood)].join()}`);
+  assert.ok(sparks.length > 5 && sparks.length < blood.length / 3, `${sparks.length} sparks, ${blood.length} times blood`);
+});
+
 test('frees everything that it drew', () => {
   const { battle, calls, run } = setUp(4);
   run(0.1);
