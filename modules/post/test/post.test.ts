@@ -193,7 +193,7 @@ const DISCS = (high: number) => `
   const small = mean([0, 0.15].flatMap((share) => ring(3, RADIUS * share))), smallExpected = 1.5 * side * side / (Math.PI * (RADIUS / 2) ** 2);
   // Nearer than the focus, and large: its edge becomes a smooth slope that covers what is behind it, whether that is blurred or sharp.
   scene.remove(middle);
-  box([0.3, 0, 9], [0.2, 0.4, 0.01], 0.8);
+  const bright = box([0.3, 0, 9], [0.2, 0.4, 0.01], 0.8);
   settle();
   const slope = () => Array.from({ length: Math.round(RADIUS * 2.4 / pixel) + 1 }, (_, i) => light(4 - RADIUS * 1.2 + i * pixel));
   const isSlope = (list) => list[0] > 0.7 && list.at(-1) < 0.04 && list[Math.round(list.length * 0.65)] > 0.1 && list.every((value, i) => !i || value < list[i - 1] + 0.01);
@@ -201,6 +201,12 @@ const DISCS = (high: number) => `
   box([0, 0, -0.02], [60, 60, 0.01], 0);
   settle();
   const overSharp = slope();
+  // The other way around: something dark in front of a bright wall.
+  scene.remove(bright);
+  box([0.3, 0, 9], [0.2, 0.4, 0.01], 0);
+  box([0, 0, -0.01], [60, 60, 0.01], 0.8);
+  settle();
+  const darkening = slope().reverse();
   report({
     even: check(wobble(inside) < 0.3, wobble(inside)), round: check(spread(reaches) < 0.2 && Math.abs(mean(reaches) - 1) < 0.15, spread(reaches), mean(reaches)), ends: check(Math.max(...outside) < expected * 0.05, Math.max(...outside), expected),
     keepsItsLight: check(Math.abs(mean(inside) / expected - 1) < 0.35, mean(inside), expected),
@@ -208,6 +214,7 @@ const DISCS = (high: number) => `
     sparkles: check(sparkling > middles[7] * 1.5, sparkling, middles[7]),
     keepsLessBlurredLight: check(Math.abs(small / smallExpected - 1) < 0.35, small, smallExpected),
     nearSpills: check(isSlope(overBlurred), ...overBlurred.map((value) => value.toFixed(2))), nearSpillsOverSharp: check(isSlope(overSharp), ...overSharp.map((value) => value.toFixed(2))),
+    nearDarkens: check(darkening[0] > 0.7 && darkening.at(-1) < 0.04 && darkening.every((value, i) => !i || value < darkening[i - 1] + 0.01), ...darkening.map((value) => value.toFixed(2))),
   });
 `;
 
@@ -222,11 +229,18 @@ const OUTLINES = `
   box([3, 0, 0], [0.5, 30, 0.01], 0);
   box([3.6, 0, 0], [0.5, 30, 0.01], 0);
   box([-4 * 1.75, 0, -7.5], [1.6 * 1.75, 50, 0.01], 0);
+  // Stripes on the wall, seen through a narrow gap between two thin sharp posts.
+  for (let i = -10; i < 10; i++) box([-9 * 7, i * 0.2 * 7, -59.9], [3 * 7, 0.1 * 7, 0.01], 1);
+  box([-9.1, 0, 0], [0.1, 30, 0.01], 0);
+  box([-8.9, 0, 0], [0.1, 30, 0.01], 0);
+  const through = () => spread(Array.from({ length: 40 }, (_, i) => at(-9, (i - 20) / 40)[1]));
+  draw();
+  const unblurred = through();
   for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1 } }, 1);
   const wall = at(6), pixel = 12 / HIGH, apart = (x) => Math.max(...at(x).map((value, i) => Math.abs(value - wall[i])));
   const beside = [2, 3, 5, 8, 12].map((pixels) => Math.max(apart(-1.25 - pixels * pixel), apart(1.25 + pixels * pixel)));
   const inside = [0.55, 0.45, 0.3, 0].map((x) => Math.max(...at(-4 + x), ...at(-4 - x)));
-  report({ noRim: check(Math.max(...beside) <= 6, ...beside), seenThroughGaps: check(apart(3.3) <= 6, apart(3.3)), staysBehind: check(Math.max(...inside) <= 12, ...inside), sharp: check(at(-1)[0] > 250 && at(1)[1] < 5, at(-1)[0], at(1)[1]) });
+  report({ noRim: check(Math.max(...beside) <= 6, ...beside), seenThroughGaps: check(apart(3.3) <= 6, apart(3.3)), staysBehind: check(Math.max(...inside) <= 12, ...inside), blurredThroughGaps: check(through() < unblurred * 0.4, through(), unblurred), sharp: check(at(-1)[0] > 250 && at(1)[1] < 5, at(-1)[0], at(1)[1]) });
 `;
 
 const TIME = `
@@ -262,7 +276,7 @@ const GRADUAL = `
   for (let i = 0; i < 40; i++) box([(3 + i * 0.05) * 20, 0, -190], [0.025 * 20, 40, 0.01], 1);
   const contrasts = Array.from({ length: 15 }, (_, i) => { for (let n = 0; n < 3; n++) draw({ focus: { ...off.focus, blur: i * 0.01 } }, 1); const line = Array.from({ length: 60 }, (_, x) => at(3.6 + x * 12 / HIGH)[1]); return spread(line); });
   const drops = contrasts.slice(1).map((value, i) => contrasts[i] - value);
-  report({ begins: check(contrasts[0] > 240, ...contrasts), ends: check(contrasts.at(-1) < 40, ...contrasts), noJumps: check(Math.max(...drops) < 80 && Math.min(...drops) > -8, ...contrasts) });
+  report({ begins: check(contrasts[0] > 240, ...contrasts), ends: check(contrasts.at(-1) < 40, ...contrasts), noJumps: check(Math.max(...drops) < 60 && Math.min(...drops) > -8, ...contrasts) });
 `;
 
 const UNDER_BLUR = `
@@ -271,8 +285,8 @@ const UNDER_BLUR = `
   box([0, 0, -1], [60, 60, 2], 0.5);
   box([-4, 0, 0.5], [1, 30, 1], 0.5);
   const corner = (blur, strength) => { for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur, depth: 0 }, occlusion: { strength, radius: 1 } }, 1); return at(-3.3)[1]; };
-  const wide = [corner(1, 0), corner(1, 1)];
   resize(960, 480);
+  const wide = [corner(1, 0), corner(1, 1)];
   const slight = [corner(0.15, 0), corner(0.15, 1)];
   report({ wide: check(wide[1] < wide[0] - 20, ...wide), slight: check(slight[1] < slight[0] - 20, ...slight) });
 `;
@@ -384,11 +398,11 @@ for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true
   });
 
   for (const high of [480, 1920]) test(`lights out of focus become even discs in a picture of ${high} pixels, with ${name}`, { timeout: 30_000 }, async () => {
-    assert.deepEqual(await see(DISCS(high)), { even: true, round: true, ends: true, keepsItsLight: true, steady: true, sparkles: true, keepsLessBlurredLight: true, nearSpills: true, nearSpillsOverSharp: true });
+    assert.deepEqual(await see(DISCS(high)), { even: true, round: true, ends: true, keepsItsLight: true, steady: true, sparkles: true, keepsLessBlurredLight: true, nearSpills: true, nearSpillsOverSharp: true, nearDarkens: true });
   });
 
   test(`what is sharp has a clean outline in front of what is blurred, with ${name}`, { timeout: 30_000 }, async () => {
-    assert.deepEqual(await see(OUTLINES), { noRim: true, seenThroughGaps: true, staysBehind: true, sharp: true });
+    assert.deepEqual(await see(OUTLINES), { noRim: true, seenThroughGaps: true, staysBehind: true, blurredThroughGaps: true, sharp: true });
   });
 
   test(`the focus takes time, equally long at every frame rate, and can swing past, with ${name}`, { timeout: 30_000 }, async () => {

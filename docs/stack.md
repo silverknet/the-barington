@@ -70,7 +70,7 @@ One green with brown spots, and brush strokes that only make them lighter. At th
 - **Like Blender:** the views Standard, AgX and Filmic and all contrasts give Blender's own colours, because a test compares them with numbers from Blender. ACES is a close fit, and Neutral is the formula of Khronos. One difference: our curves bend the finished picture, Blender's bend the light before the view.
 - **Our own passes instead of those of three.js:** they share work, and each effect that is off costs nothing. Glow, occlusion (GTAO), focus, sharpness, colour fringe, dark corners and grain.
 - **The focus follows by itself,** like a camera in the hand: on whatever passes the middle, with a small swing. It moves the same at every frame rate.
-- **Blur is worked out in a small picture** of about 480 rows, so it costs and looks the same on every screen. Reading depth is the slow part, and gathering the light is cheap.
+- **Blur is worked out in a small picture** of about 480 rows, so it costs and looks about the same on every screen. What is near becomes a soft veil over what is sharp, and nothing sharp gets a rim. Reading depth is the slow part of every such effect, while gathering the light is cheap.
 - **Light is not an effect:** the sun and the coloured ambient light are in the scene, and armour reflects them.
 - **Without post effects** the battle is drawn straight to the screen. They need the WebGPU renderer, which also runs without WebGPU.
 

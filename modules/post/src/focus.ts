@@ -104,7 +104,7 @@ export function createFocus(renderer: WebGPURenderer, eye: Eye, light: Texture) 
           });
         });
       });
-      const cover = isNear.select(front.a.div(front.a.add(back.a).max(1e-5)), front.a.min(1)).mul(bigness(reach.mul(times)));
+      const cover = front.a.min(1).mul(bigness(reach.mul(times)));
       ahead.assign(front.div(front.a.max(1e-5)).mul(cover));
       behind.assign(back.div(back.a.max(1e-5)).mul(max(knows, back.a.mul(ENOUGH).min(1))));
     });
@@ -134,7 +134,7 @@ export function createFocus(renderer: WebGPURenderer, eye: Eye, light: Texture) 
       });
       If(big.greaterThan(0), () => {
         const back = soften(rear);
-        result.assign(mix(result, back.rgb.div(back.a.max(1e-3)), big.mul(back.a.mul(4).min(1))));
+        result.assign(mix(result, back.rgb.div(back.a.max(1e-3)), big));
       });
       If(cover.greaterThan(0), () => {
         const front = soften(fore);
