@@ -67,14 +67,14 @@ test('a movement that flows into itself never jumps, and one that ends begins ag
 test('goes on in the same movement and moment with another model', () => {
   const { poser, row } = setUp();
   poser.play({ movement: 'blow', moment: 0.5, pace: 0 });
-  poser.use([{ ...blow, start: 100, rows: 21 }, { ...walk, start: 130 }]);
+  poser.use({ clips: [{ ...blow, start: 100, rows: 21 }, { ...walk, start: 130 }] });
   assert.deepEqual([poser.movement, poser.moment, poser.pace, row()], ['blow', 0.5, 0, 110]);
 });
 
 test('takes the first movement when the other model lacks this one', () => {
   const { poser, row } = setUp();
   poser.play({ movement: 'blow', moment: 0.5 });
-  poser.use([walk]);
+  poser.use({ clips: [walk] });
   assert.deepEqual([poser.movement, poser.moment, row()], ['walk', 0, 0]);
 });
 

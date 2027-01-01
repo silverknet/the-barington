@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite --port 5173 --strictPort",
     "assets": "node guard/assets.ts",
+    "look": "node guard/look.ts",
     "measure": "node guard/measure.ts",
     "check": "node guard/check.ts",
     "test": "node guard/run-tests.ts",

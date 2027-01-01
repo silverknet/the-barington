@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Character desk</title>
+  <meta name="description" content="Look at the knight as the game draws him, in any moment of any movement, while his model changes.">
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f24; color: #e8e6e1; font: 12px/1.5 ui-monospace, monospace; }
+    main { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100vh; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    footer { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 10px 12px; }
+    nav { flex: 1 1 320px; min-width: 0; }
+    pre { flex: 0 1 300px; margin: 0; min-height: 7.5em; white-space: pre-wrap; opacity: .7; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas></canvas>
+    <footer><nav></nav><pre></pre></footer>
+  </main>
+  <!-- One knight in the light of the game. After `npm run assets` the new one takes his place by himself. The address holds what is shown. Drag to turn, shift-drag to look higher or lower, scroll to zoom. -->
+  <script type="module">
+    import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+    import { createCharacterDesk } from '@barington/character-desk';
+    import { createModelFeed } from '@barington/model-feed';
+    import { createPost } from '@barington/post';
+    import { bakeRig } from '@barington/rig';
+    import { createScreen } from '@barington/screen';
+
+    const canvas = document.querySelector('canvas'), note = document.querySelector('pre'), controls = document.querySelector('nav');
+    const screen = createScreen({ canvas, backend: 'webgpu', createPost }), loader = new GLTFLoader();
+    const resize = () => screen.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, 2));
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+    await screen.ready;
+
+    let desk, numbers = '';
+    const write = () => { note.textContent = [feed.problem && `The newest build could not be loaded: ${feed.problem}`, numbers].filter(Boolean).join('\n'); };
+    const start = (rig) => {
+      desk = createCharacterDesk({ screen, rig, surface: canvas, controls, write: (text) => { numbers = `${screen.backend}, ${text}`; write(); } });
+      const { movement, ...rest } = Object.fromEntries(new URLSearchParams(location.search));
+      const given = Object.fromEntries(Object.entries(rest).map(([name, value]) => [name, Number(value)]));
+      desk.play({ movement, ...given });
+      desk.look(given);
+      const frame = (now) => { desk.frame(now); requestAnimationFrame(frame); };
+      requestAnimationFrame(frame);
+    };
+    const feed = createModelFeed({
+      newest: async () => (await (await fetch('/gen/recipes.json', { cache: 'no-store' })).json()).knight,
+      take: async (build) => {
+        const rig = bakeRig(await loader.loadAsync(`/gen/knight.glb?${build}`));
+        if (desk) desk.replace(rig); else start(rig);
+      },
+    });
+    /** Keeps what is shown in the address, so that it survives a reload and can be handed on. */
+    const remember = () => {
+      const { moment, ...now } = desk.now, { movement, pace, ...view } = now;
+      const facts = { movement, ...(pace === 0 && { moment }), pace, ...view };
+      const next = `?${new URLSearchParams(Object.entries(facts).map(([name, value]) => [name, typeof value === 'number' ? Number(value.toFixed(3)) : value]))}`;
+      if (next !== location.search) history.replaceState(null, '', next);
+    };
+    await feed.check();
+    write();
+    setInterval(async () => { await feed.check(); write(); if (desk) remember(); }, 500);
+  </script>
+</body>
+</html>

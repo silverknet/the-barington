@@ -1,10 +1,8 @@
 import type { PosesView } from '@barington/animator';
-import type { Clip } from '@barington/rig';
+import type { Rig } from '@barington/rig';
 
-export interface PoserDeps {
-  /** The movements of the model. There is at least one. */
-  readonly clips: readonly Clip[];
-}
+/** The movements of a model. There is at least one. */
+export type PoserDeps = Pick<Rig, 'clips'>;
 
 /** What to change. Everything that is left out stays as it is. */
 export interface PlayCommand {
@@ -26,7 +24,7 @@ export interface Poser {
   readonly poses: PosesView;
   play(command: PlayCommand): void;
   /** Goes on with the movements of another model, in the same movement and moment. */
-  use(clips: PoserDeps['clips']): void;
+  use(model: PoserDeps): void;
   /** Advances time by dt seconds. */
   step(dt: number): void;
 }

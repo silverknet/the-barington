@@ -4,11 +4,13 @@ Built: the module checks in `guard/`, and three pages in the browser. `npm run d
 
 - `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. They fight on a painted green ground, in light with its own colours, and post effects finish the picture. The panel on the right tunes all of it while it runs, a box there turns the effects off, a double click on a name brings its first value back, and Copy takes the values along for the style file. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
 - `/colours.html`: the colour desk. Knights of every team stand still in the light of the game, next to a panel to mix all colours, see them through other eyes, and take colours from a picture. Copy takes them along for the style file. More in [colour](colour.md).
+- `/character.html`: the knight alone, as the game draws him, to look at while an agent changes him. Every movement can be stopped at any moment. After `npm run assets` the new knight takes the place of the old one by himself, and Before shows the old one again. Drag to turn, shift-drag to look higher or lower, scroll to zoom. In VS Code: Cmd+Shift+P, Browser: Open Integrated Browser.
 - `/units.html`: 2,000 simple walking units, on WebGL and WebGPU. Add `?backend=webgpu&units=5000` to compare.
 
 Commands:
 
 - `npm run assets` builds the models with Blender, after a change in `tools/`. The built model is in the repo, and a test fails when it is older than its recipe.
+- `npm run look swing 0.4` takes pictures of the knight from every side, here in the middle of a swing, so that an agent sees what it changed. They are in `tools/gen/look/`, next to the ones from before.
 - `npm run measure battle 2000` measures the battle, `npm run measure 2000` the simple units. Each takes about a minute, opens windows, and stops if the computer is hot or busy.
 
 Not there yet: the look is a placeholder, knights fight without formations or orders, and there are no trees, shrubs or hills.

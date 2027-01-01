@@ -4,19 +4,19 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { reportOf } from '@barington/browser-test';
 import { createOrbit } from '@barington/orbit';
 
-const near = (found: readonly number[], wanted: readonly number[]) => wanted.forEach((value, i) => assert.ok(Math.abs((found[i] ?? NaN) - value) < 1e-6, `${found.join()} instead of ${wanted.join()}`));
+const rounded = (numbers: readonly number[]) => numbers.map((number) => Number(number.toFixed(6)) + 0);
 const setUp = () => { const camera = new PerspectiveCamera(); return { camera, orbit: createOrbit({ camera }) }; };
 
 test('looks from every side at what stands in the middle', () => {
   const { camera, orbit } = setUp(), ahead = new Vector3();
   orbit.look({ turn: 0, height: 0, metres: 5, aim: 1 });
-  near(camera.position.toArray(), [0, 1, 5]);
-  near(camera.getWorldDirection(ahead).toArray(), [0, 0, -1]);
+  assert.deepEqual(rounded(camera.position.toArray()), rounded([0, 1, 5]));
+  assert.deepEqual(rounded(camera.getWorldDirection(ahead).toArray()), rounded([0, 0, -1]));
   orbit.look({ turn: 90 });
-  near(camera.position.toArray(), [5, 1, 0]);
+  assert.deepEqual(rounded(camera.position.toArray()), rounded([5, 1, 0]));
   orbit.look({ turn: 180, height: 30, metres: 4 });
-  near(camera.position.toArray(), [0, 3, -4 * Math.cos(Math.PI / 6)]);
-  near(camera.getWorldDirection(ahead).toArray(), [0, -0.5, Math.cos(Math.PI / 6)]);
+  assert.deepEqual(rounded(camera.position.toArray()), rounded([0, 3, -4 * Math.cos(Math.PI / 6)]));
+  assert.deepEqual(rounded(camera.getWorldDirection(ahead).toArray()), rounded([0, -0.5, Math.cos(Math.PI / 6)]));
 });
 
 test('remembers from where it looks, and changes only what it is told to', () => {

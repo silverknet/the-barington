@@ -27,7 +27,8 @@ test('takes every build once, in order', async () => {
 test('keeps what it has when a build is broken, says why, and tries again', async () => {
   const { world, feed } = setUp();
   await feed.check();
-  Object.assign(world, { newest: 'b', broken: true });
+  world.newest = 'b';
+  world.broken = true;
   await feed.check();
   assert.deepEqual([feed.build, feed.problem], ['a', 'half a file']);
   world.broken = false;
