@@ -22,9 +22,17 @@ export interface NumberControl extends Labelled {
   readonly change: (value: number) => void;
 }
 
+/** A box to tick. */
+export interface SwitchControl extends Labelled {
+  readonly kind: 'switch';
+  readonly value: boolean;
+  /** Called at every change. */
+  readonly change: (value: boolean) => void;
+}
+
 export interface ControlGroup {
   readonly title: string;
-  readonly controls: readonly (ColourControl | NumberControl)[];
+  readonly controls: readonly (ColourControl | NumberControl | SwitchControl)[];
 }
 
 export interface TunerDeps {

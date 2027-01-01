@@ -86,17 +86,29 @@ const FILTERED = (withoutWebGpu: boolean) => `
   const pale = seen();
   screen.filter({ ...look, strength: 0, vividness: 1.5 });
   const vivid = seen();
+  screen.filter();
+  const off = seen();
+  screen.filter(look);
+  const again = seen();
+  // A green without any blue, as bright as grass in the sun, and a pale tint.
+  scene.children[3].material.color.set('#60a000');
+  screen.filter({ ...look, lights: '#c0b0ff' });
+  const grass = seen()[3];
 
   /** True, or else the colours that are wrong. */
   const check = (fine, ...colours) => fine || colours.join(' ');
   const same = (colours) => check(
     [[32, 32, 32], [128, 128, 128], [240, 240, 240], [32, 144, 32]].every((wanted, i) => wanted.every((value, part) => Math.abs(value - colours[i][part]) <= 2)),
     ...colours);
+  const brightness = (colour) => { const { r, g, b } = new Color(...colour.map((value) => value / 255)).convertSRGBToLinear(); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const natural = brightness([96, 160, 0]);
   const [[dr, dg, db], , [lr, , lb]] = tinted, [r, g, b] = pale[3], [, more, less] = vivid[3];
   report({
     darkGetsItsTint: check(db > dr + 5 && dr > dg, tinted[0]), lightGetsItsTint: check(lr > lb + 10, tinted[2]),
     noStrengthChangesNothing: same(plain), greyTintsChangeNothing: same(grey),
     withoutVividnessAllIsGrey: check(Math.abs(r - g) <= 1 && Math.abs(g - b) <= 1, pale[3]), vividIsStronger: check(more - less > 144 - 32 + 5, vivid[3]),
+    offIsNatural: same(off), onAgainIsTheSame: check(again.join() === tinted.join(), ...again),
+    grassGetsItsTint: check(grass[2] > 60, grass), grassStaysAsBright: check(Math.abs(brightness(grass) / natural - 1) < 0.06, grass),
     calls, fallsBack: ${!withoutWebGpu} || screen.backend === 'webgl',
   });
 `;
@@ -118,7 +130,8 @@ for (const withoutWebGpu of [false, true]) {
   test(`a filter tints shadows and lights, and can change at any time${withoutWebGpu ? ', also without WebGPU' : ''}`, { timeout: 30_000 }, async () => {
     // Four boxes, and one triangle over the picture that is needed without a filter too.
     assert.deepEqual(await reportOf({ folder, script: FILTERED(withoutWebGpu) }), {
-      darkGetsItsTint: true, lightGetsItsTint: true, noStrengthChangesNothing: true, greyTintsChangeNothing: true, withoutVividnessAllIsGrey: true, vividIsStronger: true, calls: 5, fallsBack: true,
+      darkGetsItsTint: true, lightGetsItsTint: true, noStrengthChangesNothing: true, greyTintsChangeNothing: true, withoutVividnessAllIsGrey: true, vividIsStronger: true,
+      offIsNatural: true, onAgainIsTheSame: true, grassGetsItsTint: true, grassStaysAsBright: true, calls: 5, fallsBack: true,
     });
   });
 }

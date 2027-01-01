@@ -54,6 +54,10 @@ test('the sliders change the battle while it runs, and are remembered', { timeou
       await slider('Strength').fill('1');
       const tinted = await ground();
       assert.notEqual(tinted, red);
+      await slider('Post effects').uncheck();
+      assert.notEqual(await ground(), tinted);
+      await slider('Post effects').check();
+      assert.equal(await ground(), tinted);
       await page.reload();
       await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 30_000 });
       assert.equal(await slider('Green').inputValue(), '#a04040');

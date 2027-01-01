@@ -25,8 +25,8 @@ export interface Screen {
   readonly stats: ScreenStats;
   /** Size in page pixels, and how many device pixels each one gets. */
   resize(width: number, height: number, pixelRatio: number): void;
-  /** Colours every picture from now on. Plain WebGL cannot, and shows pictures as they are. */
-  filter(look: Filter): void;
+  /** Colours every picture from now on, or leaves them as they are without a look. Plain WebGL always leaves them. */
+  filter(look?: Filter): void;
   draw(scene: Scene, camera: Camera): void;
   dispose(): void;
 }
