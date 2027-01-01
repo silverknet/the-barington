@@ -5,10 +5,9 @@ export const meadow: Style = {
   palette: {
     sky: '#a9c7d8',
     ground: '#6f9a48',
-    sun: '#fff1d6',
-    shade: '#8fa6c4',
     teams: ['#b8433a', '#3f6fae', '#d9a441', '#6b4e8f'],
   },
+  light: { sun: '#fff1d6', sunStrength: 3.1, above: '#a9c7d8', below: '#8fa6c4', ambientStrength: 1.7 },
   painting: { earth: '#86704a', strokes: 0.16, strokeLength: 6, bare: 0.05, spotSize: 7, softness: 0.3 },
   filter: {
     colours: {

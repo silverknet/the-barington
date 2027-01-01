@@ -2,7 +2,7 @@
 
 Built: the module checks in `guard/`, and two scenes in the browser. `npm run dev` starts both:
 
-- `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. They fight on a painted green ground, and a filter tints the picture. The panel on the right tunes both while it runs, a box there turns the filter off, and Copy takes the values along for the style file. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
+- `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. They fight on a painted green ground, in light with its own colours, and post effects finish the picture. The panel on the right tunes all of it while it runs, a box there turns the effects off, a double click on a name brings its first value back, and Copy takes the values along for the style file. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
 - `/`: 2,000 simple walking units, on WebGL and WebGPU. Add `?backend=webgpu&units=5000` to compare.
 
 Commands:
@@ -11,6 +11,8 @@ Commands:
 - `npm run measure battle 2000` measures the battle, `npm run measure 2000` the simple units. Each takes about a minute, opens windows, and stops if the computer is hot or busy.
 
 Not there yet: the look is a placeholder, knights fight without formations or orders, and there are no trees, shrubs or hills.
+
+Later: camera effects such as tilt shift. Until then, a high Focus blur with a low Focus depth comes close.
 
 ## Next for the checks
 

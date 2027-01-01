@@ -59,12 +59,26 @@ Decided: WebGPU, 70 to 30. This is a base for several games, it draws more in th
 - **Room for the newest:** they share one ring, and the oldest stains fade before they are replaced. With 200 knights the whole battle fits, with 2,000 the last 20 seconds or more.
 - **A new effect is one file** in the `effects` module, as long as it flies, falls, glows or stains. Smoke and dust that float need an addition to the shader.
 
-## How the ground and the colours are made
+## How the ground is made
 
-- **Two colours, no third:** the ground is one green with brown spots, and brush strokes only make them lighter. At the edge of a spot one colour runs into the other. Two patterns in two sizes each do all of it, on two triangles.
-- **The filter** draws the battle into a picture first, and then tints its shadows and its lights apart. It changes colours, not brightness, and reaches every colour equally. Without it the battle is drawn straight to the screen. It needs the WebGPU renderer, which also runs without WebGPU.
-- **All of it is in the style file.** The `tuner` module shows any values as sliders, so another game can tune its own.
-- **Cost:** nothing we can measure. With 2,000 knights an uncapped frame took 4.1–4.2 ms, and 4.0–4.2 with the meadow it replaced, which had no filter.
+One green with brown spots, and brush strokes that only make them lighter. At the edge of a spot one colour runs into the other, with no third. Two patterns in two sizes each do all of it, on two triangles.
+
+## How the picture is finished
+
+- **Three modules:** `grading` is the maths of colour and runs without a browser, `post` draws the effects, and `style` holds the values. The `tuner` module shows any values as a panel, so another game can tune its own.
+- **Colour costs one lookup per pixel,** however much is switched on. Exposure, temperature, tints, vividness, contrast, view, gamma and curves are baked into one small table, in about 20 ms after a change.
+- **Like Blender:** the views Standard, AgX and Filmic and all contrasts give Blender's own colours, because a test compares them with numbers from Blender. ACES is a close fit, and Neutral is the formula of Khronos. One difference: our curves bend the finished picture, Blender's bend the light before the view.
+- **Our own passes instead of those of three.js:** they share work, and each effect that is off costs nothing. Glow, occlusion (GTAO), focus, sharpness, colour fringe, dark corners and grain.
+- **Light is not an effect:** the sun and the coloured ambient light are in the scene, and armour reflects them.
+- **Without post effects** the battle is drawn straight to the screen. They need the WebGPU renderer, which also runs without WebGPU.
+
+What each adds to an uncapped frame with 2,000 knights, 2,880 by 1,800 pixels, on the M4, January 2027. Milliseconds, and a frame at 60 fps may take 16.7:
+
+| Glow | Occlusion | Focus | Sharpness | Fringe, corners and grain |
+|---|---|---|---|---|
+| 0.5 | 1.3 | 1.7–2.9 | 0.2 | 0.2 |
+
+The battle with its usual effects took 6.8, and 4.2 without any.
 
 ## Why no physics engine yet
 

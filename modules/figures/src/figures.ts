@@ -15,10 +15,10 @@ const MIDDLE_FROM = 46;
 /** One number per use of chance. */
 const LOOKS = 31;
 
-export function createFigures({ units, places, poses, teams, palette, rig, materials }: FiguresDeps): Figures {
+export function createFigures({ units, places, poses, teams, palette, light, rig, materials }: FiguresDeps): Figures {
   const { alive } = units;
   const capacity = alive.length;
-  const look = createLook(rig, materials, palette);
+  const look = createLook({ rig, materials, palette, light });
   const near = createBatch(rig.near, capacity), middle = createBatch(rig.middle, capacity), far = createBatch(rig.far, capacity), shade = createBatch(rig.far, capacity);
   const object = new Group(), shadows = new Group();
   const meshOf = ({ geometry }: Batch) => {
@@ -97,6 +97,8 @@ export function createFigures({ units, places, poses, teams, palette, rig, mater
       shown.far = far.send();
       shade.send();
     },
+
+    shine: look.shine,
 
     dispose() {
       for (const { geometry } of [near, middle, far, shade]) geometry.dispose();

@@ -12,10 +12,11 @@ import { routeOf, speedOf } from './routes.ts';
 const STEP = 1 / 60;
 
 export function createGame({ screen, write, unitCount }: GameDeps): Game {
+  const { palette, light } = styles.meadow;
   const units = createUnits({ capacity: unitCount });
   const movement = createMovement({ units: units.view });
   const patrol = createPatrol({ units: units.view, positions: movement.positions, move: movement.move });
-  const render = createRender({ units: units.view, positions: movement.positions, screen, palette: styles.meadow.palette });
+  const render = createRender({ units: units.view, positions: movement.positions, screen, palette, light });
   const hud = createHud({ write });
   const clock = createClock({ stepSeconds: STEP });
 

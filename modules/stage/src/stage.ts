@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, Fog, HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
+import type { Light } from '@barington/style';
 import type { Stage, StageDeps } from './contract.ts';
 
 const FIELD_OF_VIEW = 35;
@@ -14,7 +15,7 @@ const SHADOW_SHARE = 0.75;
 const SMALLEST_SHADOW = 14;
 const LARGEST_SHADOW = 110;
 
-export function createStage({ screen, palette, surface, reach }: StageDeps): Stage {
+export function createStage({ screen, palette, light, surface, reach }: StageDeps): Stage {
   const scene = new Scene();
   scene.background = new Color(palette.sky);
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, screen.aspect, 0.5, 900);
@@ -24,12 +25,20 @@ export function createStage({ screen, palette, surface, reach }: StageDeps): Sta
   camera.lookAt(0, 0, 0);
   scene.fog = new Fog(palette.sky, distance * 1.6, distance * 5);
 
-  const sun = new DirectionalLight(palette.sun, 3.1);
+  const sun = new DirectionalLight(), ambient = new HemisphereLight();
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
   sun.shadow.normalBias = 0.04;
   sun.shadow.camera.layers.enable(SHADOWS_ONLY);
-  scene.add(sun, sun.target, new HemisphereLight(palette.sky, palette.shade, 1.7));
+  scene.add(sun, sun.target, ambient);
+  const shine = (now: Light) => {
+    sun.color.set(now.sun);
+    sun.intensity = now.sunStrength;
+    ambient.color.set(now.above);
+    ambient.groundColor.set(now.below);
+    ambient.intensity = now.ambientStrength;
+  };
+  shine(light);
 
   const controls = surface && new MapControls(camera, surface);
   if (controls) {
@@ -63,6 +72,7 @@ export function createStage({ screen, palette, surface, reach }: StageDeps): Sta
 
   return {
     camera,
+    shine,
     add(object) { scene.add(object); },
 
     addShadows(object) {

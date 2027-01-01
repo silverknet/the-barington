@@ -1,5 +1,5 @@
 import { Color, DirectionalLight, DynamicDrawUsage, Fog, HemisphereLight, InstancedMesh, Mesh, MeshLambertMaterial, PerspectiveCamera, PlaneGeometry, Scene } from 'three';
-import type { Palette } from '@barington/style';
+import type { Light, Palette } from '@barington/style';
 import type { Render, RenderDeps } from './contract.ts';
 import { createSoldier } from './soldier.ts';
 
@@ -11,7 +11,7 @@ const TURN = 10;
 const BOUNCE = 9;
 const BOUNCE_HEIGHT = 0.14;
 
-function createField(palette: Palette): Scene {
+function createField(palette: Palette, light: Light): Scene {
   const scene = new Scene();
   scene.background = new Color(palette.sky);
   scene.fog = new Fog(palette.sky, 110, 260);
@@ -19,7 +19,7 @@ function createField(palette: Palette): Scene {
   const ground = new Mesh(new PlaneGeometry(FIELD * 8, FIELD * 8).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: palette.ground }));
   ground.receiveShadow = true;
 
-  const sun = new DirectionalLight(palette.sun, 3);
+  const sun = new DirectionalLight(light.sun, light.sunStrength);
   sun.position.set(-50, 70, 30);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -30,14 +30,14 @@ function createField(palette: Palette): Scene {
   camera.near = 1;
   camera.far = 220;
 
-  scene.add(ground, sun, new HemisphereLight(palette.sky, palette.shade, 1.6));
+  scene.add(ground, sun, new HemisphereLight(light.above, light.below, light.ambientStrength));
   return scene;
 }
 
-export function createRender({ units, positions, screen, palette }: RenderDeps): Render {
+export function createRender({ units, positions, screen, palette, light }: RenderDeps): Render {
   const { alive } = units;
   const capacity = alive.length;
-  const scene = createField(palette);
+  const scene = createField(palette, light);
   const camera = new PerspectiveCamera(35, 1, 1, 400);
   camera.position.set(0, 62, 74);
   camera.lookAt(0, 0, 4);

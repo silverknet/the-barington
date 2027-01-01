@@ -1,10 +1,11 @@
 import { listLooks, listViews } from '@barington/grading';
-import type { Colours, CurvePoint, Curves, Filter, Painting, Palette, Style } from '@barington/style';
+import type { Colours, CurvePoint, Curves, Filter, Light, Painting, Palette, Style } from '@barington/style';
 import type { ControlGroup } from '@barington/tuner';
 
 /** What the battle looks like right now. Without a filter, colours are as they are. */
 export interface Appearance {
   readonly palette: Palette;
+  readonly light: Light;
   readonly painting: Painting;
   readonly filter: Filter | undefined;
 }
@@ -14,9 +15,9 @@ const STRAIGHT: readonly CurvePoint[] = Object.freeze([[0, 0], [1, 1]] as const)
 
 /** The parts of a style that can be tuned while the battle runs. Every change shows everything again. */
 export function controlsFor(style: Style, show: (appearance: Appearance) => void): readonly ControlGroup[] {
-  let { palette, painting, filter } = style, filtered = true;
+  let { palette, light, painting, filter } = style, filtered = true;
   const { colours, glow, occlusion, focus, lens } = filter;
-  const refresh = () => show({ palette, painting, filter: filtered ? filter : undefined });
+  const refresh = () => show({ palette, light, painting, filter: filtered ? filter : undefined });
 
   const colour = (label: string, value: string, change: (value: string) => void) =>
     ({ kind: 'colour', label, value, change(wanted: string) { change(wanted); refresh(); } }) as const;
@@ -46,6 +47,13 @@ export function controlsFor(style: Style, show: (appearance: Appearance) => void
       number('Size of spots', painting.spotSize, 1, 40, (spotSize) => { painting = { ...painting, spotSize }; }),
       number('Soft edges', painting.softness, 0, 1, (softness) => { painting = { ...painting, softness }; }),
     ] },
+    { title: 'Light', controls: [
+      number('Sunlight', light.sunStrength, 0, 8, (sunStrength) => { light = { ...light, sunStrength }; }),
+      colour('Sun colour', light.sun, (sun) => { light = { ...light, sun }; }),
+      number('Ambient light', light.ambientStrength, 0, 6, (ambientStrength) => { light = { ...light, ambientStrength }; }),
+      colour('Ambient from above', light.above, (above) => { light = { ...light, above }; }),
+      colour('Ambient from below', light.below, (below) => { light = { ...light, below }; }),
+    ] },
     { title: 'Colours', controls: [
       { kind: 'switch', label: 'Post effects', value: true, change(wanted) { filtered = wanted; refresh(); } },
       choice('View', colours.view, listViews(), (view) => recolour({ view })),
@@ -53,7 +61,7 @@ export function controlsFor(style: Style, show: (appearance: Appearance) => void
       number('Exposure', colours.exposure, -2, 2, (exposure) => recolour({ exposure })),
       number('Gamma', colours.gamma, 0.5, 2, (gamma) => recolour({ gamma })),
       number('Temperature', colours.temperature, 3000, 12000, (temperature) => recolour({ temperature })),
-      number('Green to magenta', colours.tint, -100, 100, (tint) => recolour({ tint })),
+      number('Tint', colours.tint, -100, 100, (tint) => recolour({ tint })),
       colour('Shadows', colours.shadows, (shadows) => recolour({ shadows })),
       colour('Lights', colours.lights, (lights) => recolour({ lights })),
       number('Strength', colours.strength, 0, 1, (strength) => recolour({ strength })),

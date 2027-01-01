@@ -38,20 +38,20 @@ export function createBattle({ screen, write, rig, unitCount, surface, tuning }:
     ready: movement('ready'), walk: movement('walk'), run: movement('run'), swing: movement('swing'), thrust: movement('thrust'), bash: movement('bash'),
     block: movement('block'), struck: movement('struck'), taunt: movement('taunt'), fall: movement('fall'),
   };
-  const style = styles.meadow, { palette } = style, { knight } = unitTypes;
+  const style = styles.meadow, { palette, light } = style, { knight } = unitTypes;
 
   const units = createUnits({ capacity: unitCount });
   const crowd = createCrowd({ units: units.view });
   const combat = createCombat({ units: units.view, places: crowd.view, orders: crowd, remove: units.remove, timings: movements, lieSeconds: LIE });
   const animator = createAnimator({ units: units.view, places: crowd.view, actions: combat.actions, movements, walkSpeed: rig.walkSpeed, runSpeed: rig.runSpeed });
-  const figures = createFigures({ units: units.view, places: crowd.view, poses: animator.poses, teams: combat.teams, palette, rig, materials });
+  const figures = createFigures({ units: units.view, places: crowd.view, poses: animator.poses, teams: combat.teams, palette, light, rig, materials });
   const particles = createParticles({ effects, capacity: PARTICLES });
   const bleed = createBlood({ hits: combat.hits, action: combat.actions.action, places: crowd.view, burst: particles.burst });
-  const stage = createStage({ screen, palette, reach: armyReach(unitCount), ...(surface && { surface }) });
+  const stage = createStage({ screen, palette, light, reach: armyReach(unitCount), ...(surface && { surface }) });
   const hud = createHud({ write });
   const clock = createClock({ stepSeconds: STEP });
   const meadow = createMeadow(style);
-  const show = (now: Appearance) => { meadow.paint(now); screen.filter(now.filter); };
+  const show = (now: Appearance) => { meadow.paint(now); stage.shine(now.light); figures.shine(now.light); screen.filter(now.filter); };
   screen.filter(style.filter);
   const tuner = tuning && createTuner({ ...tuning, groups: controlsFor(style, show) });
   stage.add(meadow.object);

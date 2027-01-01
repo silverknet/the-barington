@@ -53,7 +53,7 @@ for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true
   });
 }
 
-/** One box of polished metal from straight above, without any light in the scene, so all that is seen is what it reflects. */
+/** Two boxes of polished metal from straight above. One is flat and reflects the sky, the other leans and reflects the horizon. There is no light in the scene, so all that is seen is what they reflect. */
 const MIRROR = (forceWebGL: boolean) => `
   import { BoxGeometry, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
   import { createFigures } from '/src/index.ts';
@@ -64,14 +64,14 @@ const MIRROR = (forceWebGL: boolean) => `
   const shape = { points: box.attributes.position.array, bones: zeros, materials: zeros, light: new Float32Array(count).fill(1), triangles: box.index.array };
   const light = { sun: '#ffffff', sunStrength: 0, above: '#ff0000', below: '#000000', ambientStrength: 1.7 };
   const figures = createFigures({
-    units: { end: 1, alive: [1] }, places: { x: [0], z: [0], facingX: [1], facingZ: [0], speed: [0] }, poses: { from: [0], to: [0], mix: [0] }, teams: [0],
+    units: { end: 2, alive: [1, 1] }, places: { x: [0, 3], z: [0, 0], facingX: [0, 0], facingZ: [1, 1], speed: [0, 0] }, poses: { from: [0, 1], to: [0, 1], mix: [0, 0] }, teams: [0, 0],
     palette: { sky: '#00ff00', ground: '#00ff00', teams: ['#ffffff', '#ffffff'] }, light,
-    rig: { near: shape, middle: shape, far: shape, clips: [], poses: Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0), boneCount: 1, walkSpeed: 1, runSpeed: 3 },
+    rig: { near: shape, middle: shape, far: shape, clips: [], poses: Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0.766, -0.643, 0, 0, 0.643, 0.766, 0), boneCount: 1, walkSpeed: 1, runSpeed: 3 },
     materials: { steel: { colour: '#ffffff', team: false, shine: 1, grain: 'plain', grainSize: 1, grainDepth: 0 } },
   });
   const scene = new Scene();
   scene.add(figures.object);
-  const camera = new PerspectiveCamera(5, 1, 1, 100);
+  const camera = new PerspectiveCamera(24, 1, 1, 100);
   camera.position.set(0, 20, 0);
   camera.up.set(0, 0, -1);
   camera.lookAt(0, 0, 0);
@@ -83,15 +83,19 @@ const MIRROR = (forceWebGL: boolean) => `
     figures.update({ between: 1, camera, height: 120 });
     renderer.render(scene, camera);
     copy.drawImage(canvas, 0, 0);
-    return [...copy.getImageData(60, 60, 1, 1).data.slice(0, 3)];
+    return [60, 102].map((x) => [...copy.getImageData(x, 60, 1, 1).data.slice(0, 3)]);
   };
-  const [red, none] = seen(), [same, , blue] = seen({ ...light, above: '#0000ff' }), [, , dim] = seen({ ...light, above: '#0000ff', ambientStrength: 0.5 }), [dark, , black] = seen({ ...light, ambientStrength: 0 });
-  report({ red: red > 60, none, same, blue: blue > 60, dimmer: dim > 10 && dim < blue - 30, dark: Math.max(dark, black) });
+  const all = [seen(), seen({ ...light, above: '#0000ff' }), seen({ ...light, above: '#0000ff', ambientStrength: 0.5 }), seen({ ...light, ambientStrength: 0 })];
+  report([0, 1].map((box) => {
+    const [[red, none], [same, , blue], [, , dim], [dark, , black]] = all.map((boxes) => boxes[box]);
+    return { red: red > 60, none, same, blue: blue > 60, dimmer: dim > 10 && dim < blue - 30, dark: Math.max(dark, black) };
+  }));
 `;
 
 for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true]] as const) {
   test(`metal reflects the ambient light with ${name}`, { timeout: 30_000 }, async () => {
     const seen = await reportOf({ folder: `${import.meta.dirname}/..`, script: MIRROR(forceWebGL) });
-    assert.deepEqual(seen, { red: true, none: 0, same: 0, blue: true, dimmer: true, dark: 0 });
+    const each = { red: true, none: 0, same: 0, blue: true, dimmer: true, dark: 0 };
+    assert.deepEqual(seen, [each, each]);
   });
 }

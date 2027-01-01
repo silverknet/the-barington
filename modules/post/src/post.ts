@@ -27,7 +27,7 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
   /** The last step, for every set of effects that was ever on together. */
   const endings = new Map<string, Pass>();
   const strengths = { glow: uniform(0), occlusion: uniform(0), sharpness: uniform(0), fringe: uniform(0), vignette: uniform(0), grain: uniform(0) };
-  const step = uniform(new Vector2()), aspect = uniform(1), moment = uniform(0), coarse = uniform(1), size = new Vector2();
+  const step = uniform(new Vector2()), moment = uniform(0), coarse = uniform(1), size = new Vector2();
   let filter = first, pictures = 0, baked: Filter['colours'] | undefined;
 
   const noise = (place: Node<'vec2'>, seed: Node<'float'>) => fract(sin(place.dot(vec2(12.9898, 78.233)).add(seed.mul(37.719))).mul(43758.5453));
@@ -70,7 +70,6 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
       renderer.getDrawingBufferSize(size);
       picture.setSize(size.x, size.y);
       step.value.set(1 / size.x, 1 / size.y);
-      aspect.value = size.x / size.y;
       coarse.value = Math.max(1, size.y / GRAIN_HEIGHT);
       moment.value = ++pictures % 1024;
       const amounts = { glow: glow.strength, occlusion: occlusion.strength, focus: focus.blur, sharpness: lens.sharpness, fringe: lens.fringe, vignette: lens.vignette, grain: lens.grain };
