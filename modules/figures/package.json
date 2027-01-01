@@ -4,5 +4,5 @@
   "type": "module",
   "kind": "system",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@barington/browser-test": "*", "@barington/chance": "*", "@barington/animator": "*", "@barington/crowd": "*", "@barington/materials": "*", "@barington/patterns": "*", "@barington/rig": "*", "@barington/style": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0" }
+  "dependencies": { "@barington/browser-test": "*", "@barington/chance": "*", "@barington/animator": "*", "@barington/colour": "*", "@barington/crowd": "*", "@barington/materials": "*", "@barington/patterns": "*", "@barington/rig": "*", "@barington/style": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0" }
 }

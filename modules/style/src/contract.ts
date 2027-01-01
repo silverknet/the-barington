@@ -6,6 +6,39 @@ export interface Palette {
   readonly teams: readonly string[];
 }
 
+/** What things are made of. Each paint is one colour, written as #rrggbb, and everything of that material is a shade of it. */
+export interface Paints {
+  readonly steel: string;
+  readonly brass: string;
+  readonly leather: string;
+  readonly linen: string;
+  /** What is nearly black, such as the gap in a helmet. */
+  readonly ink: string;
+}
+
+/** Where the shades of all paints lean to, so that they look like parts of one picture. Only the hue of both colours counts. */
+export interface Leaning {
+  readonly dark: string;
+  readonly light: string;
+  /** From 0, not at all, to 1. */
+  readonly strength: number;
+}
+
+export interface PaintBox {
+  readonly paints: Paints;
+  readonly leaning: Leaning;
+}
+
+/** A paint by its name, or a lighter or darker shade of it. */
+export interface Shade {
+  readonly of: keyof Paints;
+  /** From -1, black, by 0, the paint itself, to 1, white. */
+  readonly lighter: number;
+}
+
+/** A shade of a paint, or a colour of its own, written as #rrggbb. */
+export type Colour = Shade | string;
+
 /** The light that falls on everything. Colours are written as #rrggbb. */
 export interface Light {
   /** The sun casts the shadows. A strength of 3 is a clear day. */
@@ -121,6 +154,7 @@ export interface Filter {
 /** Everything that decides how a game looks. */
 export interface Style {
   readonly palette: Palette;
+  readonly paintBox: PaintBox;
   readonly light: Light;
   readonly painting: Painting;
   readonly filter: Filter;

@@ -1,9 +1,10 @@
+import type { Colour } from '@barington/style';
+
 /** Which generated pattern covers the surface. */
 export type Grain = 'plain' | 'brushed' | 'rings' | 'weave' | 'hide';
 
 export interface Material {
-  /** Written as #rrggbb. */
-  readonly colour: string;
+  readonly colour: Colour;
   /** Multiplies the colour with the team's colour. */
   readonly team: boolean;
   /** How much of the sky it reflects, from 0 to 1. */

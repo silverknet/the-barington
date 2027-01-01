@@ -96,3 +96,47 @@ test('the sliders change the battle while it runs, and are remembered', { timeou
     await server.close();
   }
 });
+
+test('the colour desk repaints the knights and the ground while it runs', { timeout: 60_000 }, async () => {
+  const server = await createServer({ root, logLevel: 'silent', server: { port: 0 } });
+  await server.listen();
+  try {
+    await withPage({ url: `${server.resolvedUrls?.local[0]}colours.html`, visible: false, uncapped: false }, async (page, errors) => {
+      await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 30_000 }).catch(() => assert.fail(errors.join('\n') || 'no numbers appeared'));
+      /** Shares of the picture that are red, blue and turquoise. */
+      const look = async () => {
+        await page.waitForTimeout(300);
+        const shot = (await page.locator('canvas').first().screenshot({ type: 'png' })).toString('base64');
+        const shares: unknown = await page.evaluate(`(async () => {
+          const picture = await createImageBitmap(await (await fetch('data:image/png;base64,${shot}')).blob()), copy = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+          copy.drawImage(picture, 0, 0);
+          const { data } = copy.getImageData(0, 0, picture.width, picture.height), counts = [0, 0, 0];
+          for (let i = 0; i < data.length; i += 4) {
+            const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+            if (r > Math.max(g, b) + 40) counts[0]++;
+            else if (b > Math.max(r, g) + 40) counts[1]++;
+            else if (Math.min(g, b) > r + 40) counts[2]++;
+          }
+          return counts.map((count) => count / data.length * 4);
+        })()`);
+        assert.ok(Array.isArray(shares));
+        return shares.map(Number);
+      };
+      const choose = async (name: string, colour: string) => { await page.getByRole('button', { name, exact: true }).click(); await page.getByLabel('Written as').fill(colour); };
+      const grown = (before = 1, after = 0) => after > before + 0.002;
+      const first = await look();
+      await choose('ground', '#a04040');
+      const ground = await look();
+      assert.ok(ground[0] !== undefined && ground[0] > (first[0] ?? 1) + 0.3, `red ground: ${first.join()} became ${ground.join()}`);
+      await choose('steel', '#3030d0');
+      const steel = await look();
+      assert.ok(grown(ground[1], steel[1]), `blue steel: ${ground.join()} became ${steel.join()}`);
+      await choose('team 1', '#20d0d0');
+      const team = await look();
+      assert.ok(grown(steel[2], team[2]), `a turquoise team: ${steel.join()} became ${team.join()}`);
+      assert.deepEqual(errors, []);
+    });
+  } finally {
+    await server.close();
+  }
+});

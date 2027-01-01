@@ -1,0 +1,8 @@
+{
+  "name": "@barington/colour-desk",
+  "private": true,
+  "type": "module",
+  "kind": "app",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/animator": "*", "@barington/clock": "*", "@barington/crowd": "*", "@barington/figures": "*", "@barington/hud": "*", "@barington/materials": "*", "@barington/meadow": "*", "@barington/mixer": "*", "@barington/rig": "*", "@barington/screen": "*", "@barington/stage": "*", "@barington/style": "*", "@barington/unit-types": "*", "@barington/units": "*", "three": "0.188.0", "@types/three": "0.188.0" }
+}

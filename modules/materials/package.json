@@ -3,5 +3,6 @@
   "private": true,
   "type": "module",
   "kind": "data",
-  "exports": { ".": "./src/index.ts" }
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/style": "*" }
 }

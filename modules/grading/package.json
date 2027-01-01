@@ -4,5 +4,5 @@
   "type": "module",
   "kind": "library",
   "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@barington/style": "*" }
+  "dependencies": { "@barington/colour": "*", "@barington/style": "*" }
 }

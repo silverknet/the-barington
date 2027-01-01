@@ -1,0 +1,8 @@
+{
+  "name": "@barington/mixer",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/appearance": "*", "@barington/browser-test": "*", "@barington/colour": "*", "@barington/materials": "*", "@barington/style": "*" }
+}

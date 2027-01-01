@@ -7,6 +7,7 @@ import budget from '../budget.json' with { type: 'json' };
 
 const steel = { colour: '#808080', team: false, shine: 0.5, grain: 'brushed', grainSize: 0.5, grainDepth: 0.5 } as const;
 const materials: Materials = { steel, steelShaded: steel, steelDark: steel, mail: steel, brass: steel, leather: steel, leatherLight: steel, linen: steel, shadow: steel, team: steel, teamDark: steel, blade: steel, bladeGroove: steel };
+const paintBox = { paints: { steel: '#808080', brass: '#808080', leather: '#808080', linen: '#808080', ink: '#808080' }, leaning: { dark: '#000080', light: '#808000', strength: 0 } };
 const shape = { points: [0, 0, 0, 1, 0, 0, 0, 1, 0], bones: [0, 0, 0], materials: [0, 0, 0], light: [0.25, 0.5, 0.75], triangles: [0, 1, 2] };
 const rig = { near: shape, middle: shape, far: shape, clips: [], poses: new Float32Array(12), boneCount: 1, walkSpeed: 1, runSpeed: 3 };
 
@@ -16,7 +17,7 @@ function setUp(distances: readonly number[]) {
   const alive = new Uint8Array(count).fill(1), zeros = new Float32Array(count);
   const x = new Float32Array(count), z = Float32Array.from(distances, (distance) => -distance);
   const facingX = new Float32Array(count), facingZ = new Float32Array(count).fill(1), from = new Float32Array(count), to = new Float32Array(count), mix = new Float32Array(count), teams = new Uint8Array(count);
-  const figures = createFigures({ units: { end: count, alive }, places: { x, z, facingX, facingZ, speed: zeros, ahead: zeros }, poses: { from, to, mix }, teams, palette: { sky: '#a0c0e0', ground: '#608040', teams: ['#ff0000', '#0000ff'] }, light: { sun: '#ffffff', sunStrength: 3, above: '#a0c0e0', below: '#8090a0', ambientStrength: 1.7 }, rig, materials });
+  const figures = createFigures({ units: { end: count, alive }, places: { x, z, facingX, facingZ, speed: zeros, ahead: zeros }, poses: { from, to, mix }, teams, palette: { sky: '#a0c0e0', ground: '#608040', teams: ['#ff0000', '#0000ff'] }, paintBox, light: { sun: '#ffffff', sunStrength: 3, above: '#a0c0e0', below: '#8090a0', ambientStrength: 1.7 }, rig, materials });
   const camera = new PerspectiveCamera(40, 1.5, 0.1, 1000);
   camera.position.y = 1;
   camera.updateMatrixWorld();
