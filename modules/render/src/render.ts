@@ -123,7 +123,8 @@ export function createRender({ units, positions, screen, palette, light }: Rende
         camera.aspect = screen.aspect;
         camera.updateProjectionMatrix();
       }
-      screen.draw(scene, camera);
+      // Nothing in this simple picture needs to know the time.
+      screen.draw(scene, camera, 0);
     },
 
     dispose() {

@@ -16,7 +16,7 @@ export const meadow: Style = {
     },
     glow: { strength: 0.15, size: 0.6, threshold: 0.9 },
     occlusion: { strength: 0.7, radius: 0.8 },
-    focus: { blur: 0, depth: 0.25 },
+    focus: { blur: 0, depth: 0.05, seconds: 0.3, swing: 0.3, sparkle: 0.3 },
     lens: { sharpness: 0.3, fringe: 0, vignette: 0.2, grain: 0 },
   },
 };

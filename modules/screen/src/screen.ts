@@ -54,11 +54,11 @@ export function createScreen({ canvas, backend: wanted, createPost }: ScreenDeps
       if (wanted) post?.set(wanted);
     },
 
-    draw(scene, camera) {
+    draw(scene, camera, seconds) {
       if (!renderer) return;
       renderer.info.reset();
       if (look && makePost) post ??= makePost(look);
-      if (look && post) post.draw(scene, camera);
+      if (look && post) post.draw(scene, camera, seconds);
       else renderer.render(scene, camera);
       const { render } = renderer.info;
       stats.drawCalls = 'drawCalls' in render ? render.drawCalls : render.calls;

@@ -140,7 +140,7 @@ const FOCUS = `
   const stripes = (x, z) => { const scale = (10 - z) / 10; for (let i = -5; i < 5; i++) box([(x + i * 0.6) * scale, 0, z], [0.3 * scale, 8 * scale, 0.01], 1); };
   stripes(0, 0);
   stripes(-8, -50);
-  stripes(8, 5);
+  stripes(8, 8);
   const contrast = (x) => spread(row(x - 1.5, x + 1.5));
   const settle = (focus) => { for (let i = 0; i < 40; i++) draw({ focus: { ...off.focus, ...focus } }); return [0, -8, 8].map(contrast); };
   draw();
@@ -159,7 +159,8 @@ const DISCS = (high: number) => `
   resize(${high}, ${high});
   // The widest blur is 2.8 hundredths of the height, here in metres at ten metres.
   const RADIUS = 0.028 * 12, pixel = 12 / HIGH, light = (x, y = 0) => { const value = at(x, y)[1] / 255; return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4; };
-  const focus = { ...off.focus, blur: 1 }, settle = (more) => { for (let i = 0; i < 3; i++) draw({ focus: { ...focus, ...more } }, 1); };
+  // With no depth at all, this lens blurs the widest from twenty times as far, and from ten times as near.
+  const focus = { ...off.focus, blur: 1, depth: 0 }, settle = (more) => { for (let i = 0; i < 3; i++) draw({ focus: { ...focus, ...more } }, 1); };
   // Something dark to focus on. The light is twenty times as far away, and a quarter as wide as its blur.
   box([0, 0, 0], [1, 1, 0.01], 0);
   const side = RADIUS / 2, strength = 3.5, far = box([0, 0, -190], [side * 20, side * 20, 0.01], strength);
@@ -169,8 +170,10 @@ const DISCS = (high: number) => `
   const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length, wobble = (list) => spread(list) / mean(list);
   place(3);
   settle();
-  const inside = [0, 0.25, 0.5].flatMap((share) => ring(3, RADIUS * share)), edge = ring(3, RADIUS), outside = ring(3, RADIUS * 1.6);
+  const inside = [0, 0.25, 0.5].flatMap((share) => ring(3, RADIUS * share)), outside = ring(3, RADIUS * 1.6);
   const expected = strength * side * side / (Math.PI * RADIUS * RADIUS);
+  // How far the disc reaches in sixteen directions, to where half of its light is left.
+  const reaches = Array.from({ length: 16 }, (_, i) => { let distance = 0; while (distance < RADIUS * 2 && light(3 + Math.cos(i * Math.PI / 8) * distance, Math.sin(i * Math.PI / 8) * distance) > mean(inside) / 2) distance += pixel / 4; return distance / RADIUS; });
   // The same light a little further each time, less than a pixel of any picture inside the effect.
   const middles = [], sums = [];
   for (let i = 0; i < 8; i++) {
@@ -185,11 +188,11 @@ const DISCS = (high: number) => `
   const sparkling = light(3 + 7 * pixel * 0.75);
   // Nearer than the focus, and large: its edge becomes a smooth slope that also covers what is sharp behind it.
   scene.remove(far);
-  box([1.5, 0, 5], [1, 2, 0.01], 0.8);
+  box([0.3, 0, 9], [0.2, 0.4, 0.01], 0.8);
   settle();
   const slope = Array.from({ length: 21 }, (_, i) => light(4 + (i / 10 - 1) * RADIUS * 1.2));
   report({
-    even: check(wobble(inside) < 0.3, wobble(inside)), round: check(wobble(edge) < 0.6, wobble(edge)), ends: check(Math.max(...outside) < expected * 0.05, Math.max(...outside), expected),
+    even: check(wobble(inside) < 0.3, wobble(inside)), round: check(spread(reaches) < 0.2 && Math.abs(mean(reaches) - 1) < 0.15, spread(reaches), mean(reaches)), ends: check(Math.max(...outside) < expected * 0.05, Math.max(...outside), expected),
     keepsItsLight: check(Math.abs(mean(inside) / expected - 1) < 0.35, mean(inside), expected),
     steady: check(wobble(middles) < 0.15 && wobble(sums) < 0.1, wobble(middles), wobble(sums)),
     sparkles: check(sparkling > middles[7] * 1.5, sparkling, middles[7]),
@@ -236,8 +239,8 @@ const LONG_LENS = `
     camera.fov = degrees;
     camera.position.z = away;
     camera.updateProjectionMatrix();
-    for (const [x, z] of [[0, 0], [-7, -3], [7, 2.5]]) for (let i = -4; i < 4; i++) { const scale = (away - z) / away; made.push(box([(x + i * 0.8) * scale, 0, z], [0.4 * scale, 8 * scale, 0.01], 1)); }
-    for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1 } }, 1);
+    for (const [x, z] of [[0, 0], [-7, -3], [7, 2.5]]) for (let i = -10; i < 10; i++) { const scale = (away - z) / away; made.push(box([(x + i * 0.3) * scale, 0, z], [0.15 * scale, 8 * scale, 0.01], 1)); }
+    for (let i = 0; i < 3; i++) draw({ focus: { ...off.focus, blur: 1, depth: 0 } }, 1);
     scene.remove(...made);
     return [0, -7, 7].map((x) => spread(row(x - 1.2, x + 1.2)));
   };

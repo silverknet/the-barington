@@ -26,15 +26,22 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
   const made: { glow?: ReturnType<typeof createGlow>; occlusion?: ReturnType<typeof createOcclusion>; focus?: ReturnType<typeof createFocus> } = {};
   /** The last step, for every set of effects that was ever on together. */
   const endings = new Map<string, Pass>();
+  /** Samples of depth in each pixel. WebGL keeps only one of them. */
+  const samples = 'isWebGPUBackend' in renderer.backend ? renderer.samples : 1;
   const strengths = { glow: uniform(0), occlusion: uniform(0), sharpness: uniform(0), fringe: uniform(0), vignette: uniform(0), grain: uniform(0) };
   const step = uniform(new Vector2()), moment = uniform(0), coarse = uniform(1), size = new Vector2();
   let filter = first, pictures = 0, baked: Filter['colours'] | undefined;
 
   const noise = (place: Node<'vec2'>, seed: Node<'float'>) => fract(sin(place.dot(vec2(12.9898, 78.233)).add(seed.mul(37.719))).mul(43758.5453));
 
+  /** What the shade in corners leaves of the light. */
+  const shadeOf = (isOn: boolean) => (place: Node<'vec2'>, metres: Node<'float'>): Node<'float'> =>
+    isOn && made.occlusion ? mix(float(1), made.occlusion.openAt(place, metres), strengths.occlusion) : float(1);
+
   /** Takes light from the picture, puts all effects that are on together, and turns it into what the screen shows. */
   const createEnding = (on: ReadonlySet<string>): Pass => {
     const here = uv(), fromMiddle = here.sub(0.5), seen = (place: Node<'vec2'>): Node<'vec3'> => texture(light, place).rgb;
+    const open = shadeOf(on.has('occlusion'))(here, eye.distanceAt(here)).toVar();
     let colour: Node<'vec3'> = seen(here);
     if (on.has('fringe')) {
       const away = fromMiddle.mul(fromMiddle.dot(fromMiddle)).mul(strengths.fringe).mul(WIDEST_FRINGE * 4);
@@ -46,8 +53,8 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
       const least = min(colour, min(min(a, b), min(c, d))), most = max(colour, max(max(a, b), max(c, d))), share = sqrt(least.div(max(most, 1e-4)).clamp(0, 1)).mul(strengths.sharpness).mul(-0.19);
       colour = a.add(b).add(c).add(d).mul(share).add(colour).div(share.mul(4).add(1)).max(0);
     }
-    if (on.has('occlusion') && made.occlusion) colour = colour.mul(mix(float(1), made.occlusion.openAt(here, eye.distanceAt(here)), strengths.occlusion));
-    if (on.has('focus') && made.focus) colour = made.focus.mixInto(colour, here);
+    if (on.has('occlusion')) colour = colour.mul(open);
+    if (on.has('focus') && made.focus) colour = made.focus.mixInto(colour, here, open, samples);
     if (on.has('glow') && made.glow) colour = colour.add(made.glow.at(here).mul(strengths.glow));
     if (on.has('vignette')) colour = colour.mul(mix(1, DARKEST_CORNER, smoothstep(0.3, 1.15, fromMiddle.length().mul(2)).mul(strengths.vignette)));
     let shown = table.show(colour);
@@ -63,7 +70,7 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
   return {
     set(next) { filter = next; },
 
-    draw(scene: Scene, camera: Camera) {
+    draw(scene: Scene, camera: Camera, seconds: number) {
       const { colours, glow, occlusion, focus, lens } = filter, { toneMapping, outputColorSpace } = renderer, before = renderer.getRenderTarget();
       // Sliders can change many times before the next picture.
       if (colours !== baked) table.set(baked = colours);
@@ -83,7 +90,7 @@ export function createPost({ renderer, filter: first }: PostDeps): Post {
       renderer.outputColorSpace = ColorManagement.workingColorSpace;
       eye.look(camera);
       if (on.has('occlusion')) (made.occlusion ??= createOcclusion(renderer, eye)).draw({ width: size.x, height: size.y }, occlusion);
-      if (on.has('focus')) (made.focus ??= createFocus(renderer, eye, light)).draw({ width: size.x, height: size.y }, focus);
+      if (on.has('focus')) (made.focus ??= createFocus(renderer, eye, light)).draw({ width: size.x, height: size.y }, focus, seconds, shadeOf, on.has('occlusion'));
       if (on.has('glow')) (made.glow ??= createGlow(renderer, light)).draw({ width: size.x, height: size.y }, glow);
       const key = [...on].join();
       let ending = endings.get(key);
