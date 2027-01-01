@@ -1,4 +1,4 @@
-import type { Object3D, PerspectiveCamera } from 'three';
+import type { Object3D } from 'three';
 import type { Palette } from '@barington/style';
 
 export interface MeadowDeps {
@@ -11,7 +11,5 @@ export interface MeadowDeps {
 export interface Meadow {
   /** Add this to a scene once. */
   readonly object: Object3D;
-  /** Moves the grass to where the camera looks. Call once per frame. */
-  update(camera: PerspectiveCamera): void;
   dispose(): void;
 }

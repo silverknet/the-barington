@@ -1,7 +1,6 @@
-import { Color, DirectionalLight, Fog, HemisphereLight, Mesh, PerspectiveCamera, PlaneGeometry, Scene, Vector3 } from 'three';
+import { Color, DirectionalLight, Fog, HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import type { Stage, StageDeps } from './contract.ts';
-import { createGround } from './ground.ts';
 
 const FIELD_OF_VIEW = 35;
 /** Direction from what the camera looks at to the camera, one metre long. */
@@ -25,16 +24,12 @@ export function createStage({ screen, palette, surface, reach }: StageDeps): Sta
   camera.lookAt(0, 0, 0);
   scene.fog = new Fog(palette.sky, distance * 1.6, distance * 5);
 
-  const ground = createGround(palette);
-  const floor = new Mesh(new PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), ground);
-  floor.receiveShadow = true;
-
   const sun = new DirectionalLight(palette.sun, 3.1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
   sun.shadow.normalBias = 0.04;
   sun.shadow.camera.layers.enable(SHADOWS_ONLY);
-  scene.add(floor, sun, sun.target, new HemisphereLight(palette.sky, palette.shade, 1.7));
+  scene.add(sun, sun.target, new HemisphereLight(palette.sky, palette.shade, 1.7));
 
   const controls = surface && new MapControls(camera, surface);
   if (controls) {
@@ -89,8 +84,6 @@ export function createStage({ screen, palette, surface, reach }: StageDeps): Sta
 
     dispose() {
       controls?.dispose();
-      floor.geometry.dispose();
-      ground.dispose();
       sun.dispose();
     },
   };

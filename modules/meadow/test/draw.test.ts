@@ -24,7 +24,6 @@ const PAGE = (forceWebGL: boolean) => `
     camera.up.set(0, from[1] === to[1] ? 1 : 0, from[1] === to[1] ? 0 : -1);
     camera.lookAt(...to);
     camera.updateMatrixWorld();
-    meadow.update(camera);
     renderer.render(scene, camera);
     copy.drawImage(canvas, 0, 0);
     return copy.getImageData(0, 0, 240, 240).data;
@@ -52,13 +51,17 @@ const PAGE = (forceWebGL: boolean) => `
   };
   const first = down(0, 12, 0), second = down(1, 12, 0);
   const staysPut = difference(first, second, 20) < difference(first, second, 0) / 2;
-  const bare = (height) => { const all = down(3, height, 5); grass.visible = false; const ground = down(3, height, 5); grass.visible = true; return difference(all, ground, 0); };
-  report({ grassEverywhere: around.every((share) => share > 0.03), without, staysPut, seenFromNear: bare(12) > 1, seenFromFarAway: bare(900) });
+  /** How much of a picture is grass. */
+  const grassIn = (picture) => { const all = picture(); grass.visible = false; const ground = picture(); grass.visible = true; return difference(all, ground, 0); };
+  const fromAbove = (height) => grassIn(() => down(3, height, 5));
+  // Looking ahead, grass grows at the place that is looked at, and not around the camera.
+  const ahead = grassIn(() => { camera.zoom = 4; camera.updateProjectionMatrix(); const data = look([3, 18, 29], [3, 0, 5]); camera.zoom = 1; camera.updateProjectionMatrix(); return data; });
+  report({ growsAhead: ahead > 1,  grassEverywhere: around.every((share) => share > 0.03), without, staysPut, seenFromNear: fromAbove(12) > 1, seenFromFarAway: fromAbove(900) });
 `;
 
 for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true]] as const) {
   test(`grass grows wherever the camera looks, and stays where it is, with ${name}`, { timeout: 30_000 }, async () => {
     const seen = await reportOf({ folder: `${import.meta.dirname}/..`, script: PAGE(forceWebGL) });
-    assert.deepEqual(seen, { grassEverywhere: true, without: 0, staysPut: true, seenFromNear: true, seenFromFarAway: 0 });
+    assert.deepEqual(seen, { growsAhead: true, grassEverywhere: true, without: 0, staysPut: true, seenFromNear: true, seenFromFarAway: 0 });
   });
 }

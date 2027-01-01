@@ -2,7 +2,7 @@
 
 Built: the module checks in `guard/`, and two scenes in the browser. `npm run dev` starts both:
 
-- `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
+- `/battle.html`: two armies of knights with skeletons, ten movements and generated materials. Warbands charge through the enemy line, and everybody swings, thrusts, blocks, bashes and taunts in their own way. Hits bleed, and shields throw sparks. They fight on a low poly meadow with tufts of grass. Add `?units=2000` for more. Drag to move, right-drag to turn, scroll to zoom.
 - `/`: 2,000 simple walking units, on WebGL and WebGPU. Add `?backend=webgpu&units=5000` to compare.
 
 Commands:
@@ -10,7 +10,7 @@ Commands:
 - `npm run assets` builds the models with Blender, after a change in `tools/`. The built model is in the repo, and a test fails when it is older than its recipe.
 - `npm run measure battle 2000` measures the battle, `npm run measure 2000` the simple units. Each takes about a minute, opens windows, and stops if the computer is hot or busy.
 
-Not there yet: the look is a placeholder, knights fight without formations or orders, and there are no trees or shrubs.
+Not there yet: the look is a placeholder, knights fight without formations or orders, and there are no trees, shrubs or hills.
 
 ## Next for the checks
 

@@ -6,6 +6,7 @@ import { effects } from '@barington/effects';
 import { createFigures } from '@barington/figures';
 import { createHud } from '@barington/hud';
 import { materials } from '@barington/materials';
+import { createMeadow } from '@barington/meadow';
 import { createParticles } from '@barington/particles';
 import { createStage } from '@barington/stage';
 import { palettes } from '@barington/style';
@@ -47,6 +48,8 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
   const stage = createStage({ screen, palette, reach: armyReach(unitCount), ...(surface && { surface }) });
   const hud = createHud({ write });
   const clock = createClock({ stepSeconds: STEP });
+  const meadow = createMeadow({ palette, reach: armyReach(unitCount) });
+  stage.add(meadow.object);
   stage.add(figures.object);
   stage.add(particles.object);
   stage.addShadows(figures.shadows);
@@ -89,6 +92,7 @@ export function createBattle({ screen, write, rig, unitCount, surface }: BattleD
     },
 
     dispose() {
+      meadow.dispose();
       figures.dispose();
       particles.dispose();
       stage.dispose();
