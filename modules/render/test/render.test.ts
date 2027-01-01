@@ -9,7 +9,7 @@ const palette = { sky: '#000001', ground: '#000002', sun: '#ffffff', shade: '#00
 /** A screen that remembers what it was asked to draw. */
 function fakeScreen() {
   const drawn: { scene: Scene; camera: Camera }[] = [];
-  return { drawn, ready: Promise.resolve(), backend: 'webgl' as const, aspect: 2, stats: { drawCalls: 0, triangles: 0 }, resize() {}, draw(scene: Scene, camera: Camera) { drawn.push({ scene, camera }); }, dispose() {} };
+  return { drawn, ready: Promise.resolve(), backend: 'webgl' as const, aspect: 2, stats: { drawCalls: 0, triangles: 0 }, resize() {}, filter() {}, draw(scene: Scene, camera: Camera) { drawn.push({ scene, camera }); }, dispose() {} };
 }
 
 function unitsIn(scene: Scene | undefined): InstancedMesh {

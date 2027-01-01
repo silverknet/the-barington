@@ -1,1 +1,1 @@
-{ "reach": 50, "drawCalls": 2, "triangles": 200000, "startMs": 100 }
+{ "drawCalls": 1, "triangles": 2, "startMs": 150 }

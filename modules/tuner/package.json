@@ -1,0 +1,8 @@
+{
+  "name": "@barington/tuner",
+  "private": true,
+  "type": "module",
+  "kind": "system",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@barington/browser-test": "*" }
+}

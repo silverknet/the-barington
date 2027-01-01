@@ -37,3 +37,29 @@ for (const [backend, withoutWebGpu] of [['webgpu', false], ['webgl', true]] as c
     assert.match(text, /100 units/);
   });
 }
+
+test('the sliders change the battle while it runs, and are remembered', { timeout: 60_000 }, async () => {
+  const server = await createServer({ root, logLevel: 'silent', server: { port: 0 } });
+  await server.listen();
+  try {
+    await withPage({ url: `${server.resolvedUrls?.local[0]}battle.html?units=2`, visible: false, uncapped: false }, async (page, errors) => {
+      /** How many bytes of a small piece of ground change between two pictures of it. Knights are not there. */
+      const ground = async () => { await page.waitForTimeout(300); return (await page.screenshot({ clip: { x: 200, y: 700, width: 40, height: 40 } })).toString('base64'); };
+      const slider = (label: string) => page.locator('label', { hasText: label }).locator('input');
+      await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 30_000 });
+      const before = await ground();
+      await slider('Green').fill('#ff0000');
+      const red = await ground();
+      assert.notEqual(red, before);
+      await slider('Strength').fill('1');
+      const tinted = await ground();
+      assert.notEqual(tinted, red);
+      await page.reload();
+      await page.waitForFunction(`document.querySelector('pre').textContent !== ''`, undefined, { timeout: 30_000 });
+      assert.equal(await slider('Green').inputValue(), '#ff0000');
+      assert.deepEqual(errors, []);
+    });
+  } finally {
+    await server.close();
+  }
+});

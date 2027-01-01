@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PerspectiveCamera, type Camera, type Scene } from 'three';
 import { createBattle } from '@barington/battle';
+import type { Filter } from '@barington/style';
 import budget from '../budget.json' with { type: 'json' };
 
 const shape = { points: [0, 0, 0, 1, 0, 0, 0, 1, 0], bones: [0, 0, 0], materials: [0, 0, 0], light: [1, 1, 1], triangles: [0, 1, 2] };
@@ -12,9 +13,9 @@ const rig = {
 };
 
 function setUp(unitCount: number, clipsOf = rig) {
-  const calls: { drawn: number; scene?: Scene; camera?: Camera } = { drawn: 0 };
+  const filters: Filter[] = [], calls: { drawn: number; scene?: Scene; camera?: Camera; readonly filters: Filter[] } = { drawn: 0, filters };
   const texts: string[] = [];
-  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, draw(scene: Scene, camera: Camera) { calls.drawn++; calls.scene = scene; calls.camera = camera; }, dispose() {} };
+  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, filter(look: Filter) { calls.filters.push(look); }, draw(scene: Scene, camera: Camera) { calls.drawn++; calls.scene = scene; calls.camera = camera; }, dispose() {} };
   const battle = createBattle({ screen, write: (text) => { texts.push(text); }, rig: clipsOf, unitCount });
   let now = 0;
   const run = (seconds: number) => { for (const end = now + seconds * 1000; now < end; now += 1000 / 30) battle.frame(now); };
@@ -138,6 +139,12 @@ test('there is a floor under everybody, far beyond the armies', () => {
   });
   assert.equal(floors.length, 1);
   assert.ok((floors[0] ?? NaN) > 500, `${floors[0]} metres`);
+});
+
+test('the picture gets its filter before anything is drawn', () => {
+  const { calls } = setUp(4);
+  assert.equal(calls.drawn, 0);
+  assert.equal(calls.filters.length, 1);
 });
 
 test('the picture follows the shape of the window', () => {

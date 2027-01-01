@@ -1,2 +1,2 @@
 export type * from './contract.ts';
-export { palettes } from './palettes.ts';
+export { styles } from './styles.ts';

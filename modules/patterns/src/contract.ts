@@ -1,7 +1,7 @@
 import type { Grain } from '@barington/materials';
 
 export interface PatternRequest {
-  readonly kind: Grain | 'soil';
+  readonly kind: Grain | 'clouds' | 'strokes';
   /** Width and height in pixels, a power of two. */
   readonly size: number;
 }

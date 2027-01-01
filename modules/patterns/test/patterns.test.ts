@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawPattern, type PatternRequest, type Tile } from '@barington/patterns';
 
-const kinds: readonly PatternRequest['kind'][] = ['plain', 'brushed', 'rings', 'weave', 'hide', 'soil'];
+const kinds: readonly PatternRequest['kind'][] = ['plain', 'brushed', 'rings', 'weave', 'hide', 'clouds', 'strokes'];
 const at = ({ size, values }: Tile, x: number, y: number) => values[(y % size) * size + (x % size)] ?? NaN;
 
 /** The biggest jump between neighbours, either across the edges of the tile or inside it. */

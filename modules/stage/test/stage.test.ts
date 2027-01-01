@@ -7,7 +7,7 @@ const palette = { sky: '#a0c0e0', ground: '#608040', sun: '#ffffff', shade: '#80
 
 function setUp(reach: number, aspect = 2) {
   const drawn: { scene: Scene; camera: Camera }[] = [];
-  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect, stats: { drawCalls: 0, triangles: 0 }, resize() {}, draw(scene: Scene, camera: Camera) { drawn.push({ scene, camera }); }, dispose() {} };
+  const screen = { ready: Promise.resolve(), backend: 'webgpu' as const, aspect, stats: { drawCalls: 0, triangles: 0 }, resize() {}, filter() {}, draw(scene: Scene, camera: Camera) { drawn.push({ scene, camera }); }, dispose() {} };
   return { stage: createStage({ screen, palette, reach }), drawn, screen };
 }
 

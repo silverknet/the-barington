@@ -1,15 +1,16 @@
 import type { Object3D } from 'three';
-import type { Palette } from '@barington/style';
+import type { Painting, Palette } from '@barington/style';
 
 export interface MeadowDeps {
   readonly palette: Palette;
-  /** Metres from the centre that the action takes place in. The ground is finest there. */
-  readonly reach: number;
+  readonly painting: Painting;
 }
 
-/** A flat ground of low poly triangles, with tufts of grass wherever the camera looks. */
+/** A flat, painted ground without end: one colour with light brush strokes, and bare spots. */
 export interface Meadow {
   /** Add this to a scene once. */
   readonly object: Object3D;
+  /** Paints it again with other colours or another brush. */
+  paint(look: MeadowDeps): void;
   dispose(): void;
 }

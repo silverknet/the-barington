@@ -8,7 +8,7 @@ type Scene = Parameters<Screen['draw']>[0];
 
 function fakeScreen() {
   const calls: { drawn: number; scene?: Scene } = { drawn: 0 };
-  return { calls, ready: Promise.resolve(), backend: 'webgl' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, draw(scene: Scene) { calls.drawn++; calls.scene = scene; }, dispose() {} };
+  return { calls, ready: Promise.resolve(), backend: 'webgl' as const, aspect: 2, stats: { drawCalls: 3, triangles: 9 }, resize() {}, filter() {}, draw(scene: Scene) { calls.drawn++; calls.scene = scene; }, dispose() {} };
 }
 
 test('draws once per frame and reports the unit count', () => {

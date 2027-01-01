@@ -2,66 +2,80 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { reportOf } from '@barington/browser-test';
 
-/** Looks at the meadow from several places, 240 pixels wide. The sky is red, so that it is easy to tell from grass. */
+/**
+ * Looks at the ground from straight above, 240 pixels wide, in light that shows its colours as they are.
+ * Works with brightness between 0 and 1, where mixing two colours means taking the average.
+ */
 const PAGE = (forceWebGL: boolean) => `
   import { AmbientLight, Color, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
   import { createMeadow } from '/src/index.ts';
-  const renderer = new WebGPURenderer({ canvas, forceWebGL: ${forceWebGL} });
+  const renderer = new WebGPURenderer({ canvas, forceWebGL: ${forceWebGL}, antialias: false });
   await renderer.init();
   renderer.setSize(240, 240, false);
   const copy = Object.assign(document.createElement('canvas'), { width: 240, height: 240 }).getContext('2d', { willReadFrequently: true });
-  const meadow = createMeadow({ palette: { sky: '#a0c0e0', ground: '#608040', sun: '#ffffff', shade: '#8090a0', teams: [] }, reach: 50 });
+  const palette = { sky: '#a0c0e0', ground: '#609040', sun: '#ffffff', shade: '#8090a0', teams: [] };
+  const plain = { earth: '#906040', strokes: 0, strokeLength: 4, bare: 0, spotSize: 6, softness: 0.3 };
+  const meadow = createMeadow({ palette, painting: plain });
   const scene = new Scene();
-  scene.background = new Color('#ff0000');
-  scene.add(meadow.object, new AmbientLight('white', 3));
-  let grass;
-  meadow.object.traverse((part) => { if (part.geometry?.isInstancedBufferGeometry) grass = part; });
+  scene.add(meadow.object, new AmbientLight('white', Math.PI));
 
-  /** At this height a picture is as wide as the camera is high. */
-  const camera = new PerspectiveCamera(Math.atan(0.5) * 360 / Math.PI, 1, 0.01, 3000);
-  const look = (from, to) => {
-    camera.position.set(...from);
-    camera.up.set(0, from[1] === to[1] ? 1 : 0, from[1] === to[1] ? 0 : -1);
-    camera.lookAt(...to);
-    camera.updateMatrixWorld();
+  const camera = new PerspectiveCamera(Math.atan(0.5) * 360 / Math.PI, 1, 0.1, 3000);
+  camera.up.set(0, 0, -1);
+  const straight = (value) => new Color().setRGB(value / 255, 0, 0, 'srgb').r;
+  /** Every pixel of a square of this many metres, as three numbers. */
+  const look = (painting, metres, x = 0, colours = palette) => {
+    meadow.paint({ palette: colours, painting: { ...plain, ...painting } });
+    camera.position.set(x, metres, 0);
+    camera.lookAt(x, 0, 0);
     renderer.render(scene, camera);
     copy.drawImage(canvas, 0, 0);
-    return copy.getImageData(0, 0, 240, 240).data;
+    const { data } = copy.getImageData(0, 0, 240, 240);
+    return Array.from({ length: 240 * 240 }, (_, i) => [0, 1, 2].map((channel) => straight(data[i * 4 + channel])));
   };
-  const down = (x, height, z) => look([x, height, z], [x, 0, z]);
-  const isSky = (data, x, y) => data[(y * 240 + x) * 4] > 200 && data[(y * 240 + x) * 4 + 1] < 60;
+  const parts = (colour) => new Color(colour).toArray();
+  const green = parts(palette.ground), brown = parts(plain.earth);
+  const furthest = (pixels, from) => Math.max(...pixels.map((pixel) => Math.max(...pixel.map((value, i) => Math.abs(value - from[i])))));
+  const average = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+  /** How brown a pixel is, from 0 to 1, and how far its colour is from any mix of the two. */
+  const along = brown.map((value, i) => value - green[i]), long = along.reduce((sum, value) => sum + value * value, 0);
+  const mixOf = (pixel) => {
+    const share = pixel.reduce((sum, value, i) => sum + (value - green[i]) * along[i], 0) / long;
+    return { share, off: Math.max(...pixel.map((value, i) => Math.abs(value - green[i] - along[i] * share))) };
+  };
 
-  /** How much of the sky just above the horizon is hidden, seen from as high as a mouse. */
-  const hidden = (x, z) => {
-    const data = look([x, 0.1, z], [x, 0.1, z - 1]);
-    let count = 0;
-    for (let px = 0; px < 240; px++) for (let py = 100; py < 118; py++) if (!isSky(data, px, py)) count++;
-    return count / (240 * 18);
-  };
-  const around = [[0, 0], [30, 20], [-400, 250], [700, -600]].map(([x, z]) => Math.max(...[0, 7, 14, 21, 28].map((more) => hidden(x + more, z))));
-  grass.visible = false;
-  const without = hidden(0, 0);
-  grass.visible = true;
+  const even = furthest(look({}, 60), green);
+  const blue = furthest(look({}, 60, 0, { ...palette, ground: '#4060b0' }), parts('#4060b0'));
+  const strokes = look({ strokes: 0.3 }, 20).map((pixel) => pixel.map((value, i) => value / green[i]));
+  const lightest = strokes.map(([, lighter]) => lighter).sort((a, b) => a - b);
 
-  /** Average difference between two pictures, when the second is moved this many pixels to the right. */
-  const difference = (one, other, moved) => {
-    let sum = 0;
-    for (let y = 60; y < 180; y++) for (let x = 60; x < 180; x++) sum += Math.abs(one[(y * 240 + x) * 4 + 1] - other[(y * 240 + x - moved) * 4 + 1]);
-    return sum / (120 * 120);
-  };
-  const first = down(0, 12, 0), second = down(1, 12, 0);
-  const staysPut = difference(first, second, 20) < difference(first, second, 0) / 2;
-  /** How much of a picture is grass. */
-  const grassIn = (picture) => { const all = picture(); grass.visible = false; const ground = picture(); grass.visible = true; return difference(all, ground, 0); };
-  const fromAbove = (height) => grassIn(() => down(3, height, 5));
-  // Looking ahead, grass grows at the place that is looked at, and not around the camera.
-  const ahead = grassIn(() => { camera.zoom = 4; camera.updateProjectionMatrix(); const data = look([3, 18, 29], [3, 0, 5]); camera.zoom = 1; camera.updateProjectionMatrix(); return data; });
-  report({ growsAhead: ahead > 1,  grassEverywhere: around.every((share) => share > 0.03), without, staysPut, seenFromNear: fromAbove(12) > 1, seenFromFarAway: fromAbove(900) });
+  const spots = [0.1, 0.35].map((bare) => look({ bare }, 400).map(mixOf));
+  /** Share of the pixels that are neither green nor brown. */
+  const between = [0, 1].map((softness) => average(look({ bare: 0.3, softness }, 60).map(mixOf).map(({ share }) => Number(share > 0.1 && share < 0.9))));
+  const sizes = [4, 16].map((spotSize) => {
+    const pixels = look({ bare: 0.3, spotSize }, 200).map(mixOf);
+    return pixels.filter(({ share }, i) => i % 240 > 0 && (share > 0.5) !== (pixels[i - 1].share > 0.5)).length;
+  });
+
+  const painted = { strokes: 0.3, bare: 0.3 };
+  const first = look(painted, 24), second = look(painted, 24, 2);
+  const apart = (moved) => average(first.map((pixel, i) => i % 240 >= 20 ? Math.abs(pixel[1] - second[i - moved][1]) : 0));
+
+  report({
+    evenGreen: even < 0.02, anyColour: blue < 0.02,
+    strokesAreLighter: lightest[0] > 0.97 && lightest.at(-1) > 1.15 && lightest.at(-1) < 1.35 && average(lightest) > 1.03,
+    strokesKeepTheColour: strokes.every(([red, green, blue]) => Math.abs(red / green - 1) < 0.08 && Math.abs(blue / green - 1) < 0.12),
+    bare: spots.map((pixels) => Math.round(average(pixels.map(({ share }) => share)) * 20) / 20),
+    onlyTwoColours: spots.flat().every(({ off }) => off < 0.02),
+    softerIsWider: between[1] > between[0] * 2 && between[0] < 0.05,
+    biggerIsFewer: sizes[0] > sizes[1] * 2,
+    staysPut: apart(20) < apart(0) / 4,
+  });
 `;
 
 for (const [name, forceWebGL] of [['webgpu', false], ['the webgl fallback', true]] as const) {
-  test(`grass grows wherever the camera looks, and stays where it is, with ${name}`, { timeout: 30_000 }, async () => {
-    const seen = await reportOf({ folder: `${import.meta.dirname}/..`, script: PAGE(forceWebGL) });
-    assert.deepEqual(seen, { growsAhead: true, grassEverywhere: true, without: 0, staysPut: true, seenFromNear: true, seenFromFarAway: 0 });
+  test(`paints one colour with lighter strokes and bare spots, with ${name}`, { timeout: 30_000 }, async () => {
+    assert.deepEqual(await reportOf({ folder: `${import.meta.dirname}/..`, script: PAGE(forceWebGL) }), {
+      evenGreen: true, anyColour: true, strokesAreLighter: true, strokesKeepTheColour: true, bare: [0.1, 0.35], onlyTwoColours: true, softerIsWider: true, biggerIsFewer: true, staysPut: true,
+    });
   });
 }
